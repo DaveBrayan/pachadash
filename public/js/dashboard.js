@@ -1353,10 +1353,10 @@ async function savePachaServiceFull(serviceKey) {
       if (typeof window.pachaSwalSuccess === 'function') {
         window.pachaSwalSuccess(
           '¡Servicio Guardado con Éxito!',
-          `<div style="font-size:14.5px; margin-top:4px; color:#e6fffa; line-height:1.6;">
+          `<div style="font-size:14px; margin-top:4px; color:#334155; line-height:1.6;">
             Los datos de <strong>${displayName}</strong> fueron guardados en la base de datos <strong>MySQL</strong> y sincronizados en vivo con <strong>PachaLab</strong>.
           </div>
-          <div style="margin-top:16px; display:inline-flex; align-items:center; gap:8px; padding:7px 16px; background:rgba(45,212,191,0.12); border:1px solid rgba(45,212,191,0.35); border-radius:999px; font-size:12.5px; font-weight:700; color:#5eead4;">
+          <div style="margin-top:16px; display:inline-flex; align-items:center; gap:8px; padding:7px 16px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:999px; font-size:12.5px; font-weight:700; color:#166534;">
             <span>✓ ${count} campos actualizados</span>
             <span style="opacity:0.4;">•</span>
             <span>Sincronización en vivo</span>
@@ -1441,10 +1441,10 @@ async function savePachaPage(pageTitle) {
       if (typeof window.pachaSwalSuccess === 'function') {
         window.pachaSwalSuccess(
           '¡Cambios Guardados con Éxito!',
-          `<div style="font-size:14.5px; margin-top:4px; color:#e6fffa; line-height:1.6;">
+          `<div style="font-size:14px; margin-top:4px; color:#334155; line-height:1.6;">
             Los cambios de <strong>${titleName}</strong> han sido guardados en la base de datos <strong>MySQL</strong> y sincronizados con <strong>PachaLab</strong> en tiempo real.
           </div>
-          <div style="margin-top:16px; display:inline-flex; align-items:center; gap:8px; padding:7px 16px; background:rgba(45,212,191,0.12); border:1px solid rgba(45,212,191,0.35); border-radius:999px; font-size:12.5px; font-weight:700; color:#5eead4;">
+          <div style="margin-top:16px; display:inline-flex; align-items:center; gap:8px; padding:7px 16px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:999px; font-size:12.5px; font-weight:700; color:#166534;">
             <span>✓ ${count} campos actualizados</span>
             <span style="opacity:0.4;">•</span>
             <span>Sincronización en vivo</span>
@@ -1628,7 +1628,7 @@ function savePachalabVisualEditor() {
   if (typeof window.pachaSwalSuccess === 'function') {
     window.pachaSwalSuccess(
       '¡Página Publicada con Éxito!',
-      '<div style="font-size:14.5px; color:#e6fffa;">La página Home de <strong>PachaLab</strong> ha sido guardada y publicada en vivo exitosamente.</div>',
+      '<div style="font-size:14px; color:#334155;">La página Home de <strong>PachaLab</strong> ha sido guardada y publicada en vivo exitosamente.</div>',
       { timer: 3800, autoClose: true }
     );
   } else {
@@ -1676,7 +1676,7 @@ function savePachalabPageContent(e) {
   if (typeof window.pachaSwalSuccess === 'function') {
     window.pachaSwalSuccess(
       '¡Textos Guardados!',
-      '<div style="font-size:14.5px; color:#e6fffa;">Los contenidos y textos de <strong>PachaLab</strong> fueron guardados y sincronizados exitosamente.</div>',
+      '<div style="font-size:14px; color:#334155;">Los contenidos y textos de <strong>PachaLab</strong> fueron guardados y sincronizados exitosamente.</div>',
       { timer: 3800, autoClose: true }
     );
   } else {

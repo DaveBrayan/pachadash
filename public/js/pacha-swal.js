@@ -1,6 +1,6 @@
 /**
  * PachaDash — Sistema Global de Alertas y Modales con SweetAlert2
- * Tema Dark-Teal Glassmorphic Corporativo Pachabol
+ * Tema Blanco Limpio con Acentos Verde/Turquesa Pachabol
  */
 (function () {
   'use strict';
@@ -8,9 +8,9 @@
   const PachaSwalBase = () => {
     if (typeof Swal === 'undefined') return null;
     return Swal.mixin({
-      background: 'linear-gradient(150deg, #042d31 0%, #073c42 60%, #022023 100%)',
-      color: '#ffffff',
-      backdrop: 'rgba(2, 22, 24, 0.72)',
+      background: '#ffffff',
+      color: '#0f172a',
+      backdrop: 'rgba(3, 32, 36, 0.45)',
       customClass: {
         popup: 'pacha-swal-popup',
         title: 'pacha-swal-title',
@@ -26,7 +26,7 @@
   };
 
   /**
-   * Modal de Éxito con tema corporativo PachaDash
+   * Modal de Éxito con fondo blanco y acento verde/turquesa
    */
   window.pachaSwalSuccess = function (title, htmlOrText = '', options = {}) {
     const sw = PachaSwalBase();
@@ -36,7 +36,7 @@
       icon: 'success',
       title: title,
       html: htmlOrText ? `<div class="pacha-swal-body-text">${htmlOrText}</div>` : '',
-      confirmButtonText: options.confirmText || 'Entendido',
+      confirmButtonText: options.confirmText || 'Aceptar',
       timer: options.timer || (options.autoClose ? 3800 : null),
       timerProgressBar: Boolean(options.timer || options.autoClose),
       showCloseButton: true,
@@ -55,7 +55,7 @@
       icon: 'error',
       title: title,
       html: htmlOrText ? `<div class="pacha-swal-body-text">${htmlOrText}</div>` : '',
-      confirmButtonText: options.confirmText || 'Aceptar',
+      confirmButtonText: options.confirmText || 'Entendido',
       showCloseButton: true,
       ...options
     });
@@ -87,7 +87,7 @@
     
     return sw.fire({
       title: title,
-      html: `<div style="font-size:13.5px; color:#99f6e4; margin-top:8px;">${text}</div>`,
+      html: `<div style="font-size:13.5px; color:#475569; margin-top:8px;">${text}</div>`,
       allowOutsideClick: false,
       allowEscapeKey: false,
       showConfirmButton: false,
@@ -133,7 +133,7 @@
   };
 
   /**
-   * Toast Flotante Dark-Teal Glassmorphic
+   * Toast Flotante Fondo Blanco con borde verde
    */
   window.pachaSwalToast = function (icon = 'success', title = 'Operación realizada con éxito') {
     if (typeof Swal === 'undefined') return;
@@ -144,8 +144,8 @@
       showConfirmButton: false,
       timer: 3600,
       timerProgressBar: true,
-      background: 'linear-gradient(135deg, rgba(4, 45, 49, 0.96) 0%, rgba(7, 60, 66, 0.96) 100%)',
-      color: '#ffffff',
+      background: '#ffffff',
+      color: '#0f172a',
       customClass: {
         popup: 'pacha-swal-toast-popup',
         title: 'pacha-swal-toast-title',
