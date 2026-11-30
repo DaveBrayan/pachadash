@@ -1283,11 +1283,25 @@ function saveCotizadorFromModal() {
   closeModalCotizadorRef();
 }
 
-// 
+// ========================================================
 // GUARDADO INTEGRAL DE SERVICIO (HERO + MÓDULOS + COTIZADOR)
 // ========================================================
 async function savePachaServiceFull(serviceKey) {
-  showPachaToast(`⏳ Guardando servicio ${serviceKey} en MySQL y sincronizando con PachaLab...`, 'info');
+  const serviceNames = {
+    'ambiental': 'Monitoreo Ambiental',
+    'ocupacional': 'Monitoreo Ocupacional',
+    'equipos': 'Alquiler de Equipos'
+  };
+  const displayName = serviceNames[serviceKey] || serviceKey;
+
+  if (typeof window.pachaSwalLoading === 'function') {
+    window.pachaSwalLoading(
+      `Guardando ${displayName}...`,
+      'Guardando en base de datos MySQL y sincronizando con PachaLab'
+    );
+  } else {
+    showPachaToast(`⏳ Guardando servicio ${displayName} en MySQL y sincronizando con PachaLab...`, 'info');
+  }
 
   const fields = {};
 
@@ -1335,13 +1349,37 @@ async function savePachaServiceFull(serviceKey) {
 
     const data = await response.json();
     if (response.ok && data.status === 'success') {
-      showPachaToast(`🎉 ¡Servicio "${serviceKey}" guardado y sincronizado exitosamente! (${data.updated_count} campos actualizados)`, 'success');
+      const count = data.updated_count || 'Varios';
+      if (typeof window.pachaSwalSuccess === 'function') {
+        window.pachaSwalSuccess(
+          '¡Servicio Guardado con Éxito!',
+          `<div style="font-size:14.5px; margin-top:4px; color:#e6fffa; line-height:1.6;">
+            Los datos de <strong>${displayName}</strong> fueron guardados en la base de datos <strong>MySQL</strong> y sincronizados en vivo con <strong>PachaLab</strong>.
+          </div>
+          <div style="margin-top:16px; display:inline-flex; align-items:center; gap:8px; padding:7px 16px; background:rgba(45,212,191,0.12); border:1px solid rgba(45,212,191,0.35); border-radius:999px; font-size:12.5px; font-weight:700; color:#5eead4;">
+            <span>✓ ${count} campos actualizados</span>
+            <span style="opacity:0.4;">•</span>
+            <span>Sincronización en vivo</span>
+          </div>`,
+          { timer: 4200, autoClose: true }
+        );
+      } else {
+        showPachaToast(`🎉 ¡Servicio "${displayName}" guardado y sincronizado exitosamente! (${count} campos actualizados)`, 'success');
+      }
     } else {
-      showPachaToast(`⚠️ Error al guardar servicio: ${data.message || 'Error en el servidor.'}`, 'error');
+      if (typeof window.pachaSwalError === 'function') {
+        window.pachaSwalError('Error al Guardar', data.message || 'Error en el servidor al intentar guardar.');
+      } else {
+        showPachaToast(`⚠️ Error al guardar servicio: ${data.message || 'Error en el servidor.'}`, 'error');
+      }
     }
   } catch (err) {
     console.error('Error guardando servicio:', err);
-    showPachaToast('❌ Error de comunicación con la base de datos.', 'error');
+    if (typeof window.pachaSwalError === 'function') {
+      window.pachaSwalError('Error de Conexión', 'No se pudo comunicar con el servidor o la base de datos.');
+    } else {
+      showPachaToast('❌ Error de comunicación con la base de datos.', 'error');
+    }
   }
 }
 
@@ -1368,8 +1406,17 @@ async function savePachaPage(pageTitle) {
     }
   });
 
-  // Mostrar toast de proceso
-  showPachaToast(`⏳ Guardando en base de datos MySQL (pachadash) y sincronizando con PachaLab...`, 'info');
+  const titleName = pageTitle || `Página ${pageKey}`;
+
+  // Mostrar estado de carga con SweetAlert2
+  if (typeof window.pachaSwalLoading === 'function') {
+    window.pachaSwalLoading(
+      `Guardando ${titleName}...`,
+      'Guardando en base de datos MySQL y sincronizando con PachaLab'
+    );
+  } else {
+    showPachaToast(`⏳ Guardando en base de datos MySQL (pachadash) y sincronizando con PachaLab...`, 'info');
+  }
 
   try {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
@@ -1390,13 +1437,37 @@ async function savePachaPage(pageTitle) {
 
     const data = await response.json();
     if (response.ok && data.status === 'success') {
-      showPachaToast(`🎉 ¡Cambios guardados en base de datos MySQL y sincronizados con PachaLab en vivo! (${data.updated_count} campos actualizados)`, 'success');
+      const count = data.updated_count || 'Varios';
+      if (typeof window.pachaSwalSuccess === 'function') {
+        window.pachaSwalSuccess(
+          '¡Cambios Guardados con Éxito!',
+          `<div style="font-size:14.5px; margin-top:4px; color:#e6fffa; line-height:1.6;">
+            Los cambios de <strong>${titleName}</strong> han sido guardados en la base de datos <strong>MySQL</strong> y sincronizados con <strong>PachaLab</strong> en tiempo real.
+          </div>
+          <div style="margin-top:16px; display:inline-flex; align-items:center; gap:8px; padding:7px 16px; background:rgba(45,212,191,0.12); border:1px solid rgba(45,212,191,0.35); border-radius:999px; font-size:12.5px; font-weight:700; color:#5eead4;">
+            <span>✓ ${count} campos actualizados</span>
+            <span style="opacity:0.4;">•</span>
+            <span>Sincronización en vivo</span>
+          </div>`,
+          { timer: 4200, autoClose: true }
+        );
+      } else {
+        showPachaToast(`🎉 ¡Cambios guardados en base de datos MySQL y sincronizados con PachaLab en vivo! (${count} campos actualizados)`, 'success');
+      }
     } else {
-      showPachaToast(`⚠️ Error al guardar: ${data.message || 'Error en el servidor.'}`, 'error');
+      if (typeof window.pachaSwalError === 'function') {
+        window.pachaSwalError('Error al Guardar', data.message || 'Error en el servidor al intentar guardar.');
+      } else {
+        showPachaToast(`⚠️ Error al guardar: ${data.message || 'Error en el servidor.'}`, 'error');
+      }
     }
   } catch (err) {
     console.error('Error guardando página PachaLab:', err);
-    showPachaToast('❌ Error de comunicación con la base de datos.', 'error');
+    if (typeof window.pachaSwalError === 'function') {
+      window.pachaSwalError('Error de Conexión', 'No se pudo comunicar con el servidor o la base de datos.');
+    } else {
+      showPachaToast('❌ Error de comunicación con la base de datos.', 'error');
+    }
   }
 }
 
@@ -1554,7 +1625,15 @@ function filterImagePickerModal(query) {
 
 function savePachalabVisualEditor() {
   syncElementorLive();
-  showPachaToast('🎉 ¡Página Home de PachaLab publicada con éxito en vivo!', 'success');
+  if (typeof window.pachaSwalSuccess === 'function') {
+    window.pachaSwalSuccess(
+      '¡Página Publicada con Éxito!',
+      '<div style="font-size:14.5px; color:#e6fffa;">La página Home de <strong>PachaLab</strong> ha sido guardada y publicada en vivo exitosamente.</div>',
+      { timer: 3800, autoClose: true }
+    );
+  } else {
+    showPachaToast('🎉 ¡Página Home de PachaLab publicada con éxito en vivo!', 'success');
+  }
 }
 
 // Toast flotante con SweetAlert2
@@ -1594,7 +1673,15 @@ function savePachalabPageContent(e) {
   if (prevDesc) prevDesc.textContent = heroDesc;
   if (prevAbout) prevAbout.textContent = aboutDesc;
 
-  showPachaToast('¡Contenido y textos de PachaLab guardados exitosamente!', 'success');
+  if (typeof window.pachaSwalSuccess === 'function') {
+    window.pachaSwalSuccess(
+      '¡Textos Guardados!',
+      '<div style="font-size:14.5px; color:#e6fffa;">Los contenidos y textos de <strong>PachaLab</strong> fueron guardados y sincronizados exitosamente.</div>',
+      { timer: 3800, autoClose: true }
+    );
+  } else {
+    showPachaToast('¡Contenido y textos de PachaLab guardados exitosamente!', 'success');
+  }
 }
 
 // Modales de Equipos

@@ -530,83 +530,198 @@ button, input, select, textarea {
 }
 
 /* ========================================================
-   SWEETALERT2 TEMA CORPORATIVO PACHADASH
+   SWEETALERT2 TEMA CORPORATIVO DARK-TEAL PACHADASH
    ======================================================== */
+.swal2-container.swal2-backdrop-show {
+  background: rgba(2, 22, 24, 0.76) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
 .pacha-swal-popup {
-  border-radius: 24px !important;
-  padding: 28px 26px !important;
-  border: 1px solid var(--teal-border) !important;
-  box-shadow: 0 24px 64px rgba(3, 32, 36, 0.25) !important;
-  font-family: var(--font-main) !important;
+  background: linear-gradient(155deg, #042d31 0%, #063c42 55%, #022023 100%) !important;
+  border-radius: 26px !important;
+  padding: 30px 28px !important;
+  border: 1px solid rgba(45, 212, 191, 0.35) !important;
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.65), 0 0 36px rgba(22, 183, 193, 0.22) !important;
+  font-family: var(--font-main, 'Plus Jakarta Sans', sans-serif) !important;
+  color: #ffffff !important;
 }
+
 .pacha-swal-title {
-  font-family: var(--font-heading) !important;
-  font-size: 20px !important;
+  font-family: var(--font-heading, 'Plus Jakarta Sans', sans-serif) !important;
+  font-size: 22px !important;
   font-weight: 800 !important;
-  color: var(--navy-dark) !important;
+  color: #ffffff !important;
+  letter-spacing: -0.02em !important;
+  margin-top: 6px !important;
+  margin-bottom: 8px !important;
 }
+
 .pacha-swal-html {
-  font-size: 13.5px !important;
-  color: var(--ink-secondary) !important;
-  line-height: 1.5 !important;
+  font-size: 14px !important;
+  color: #ccfbf1 !important;
+  line-height: 1.6 !important;
+  margin: 10px 0 16px !important;
 }
+
+.pacha-swal-body-text {
+  color: #a7f3d0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.pacha-swal-actions {
+  margin-top: 20px !important;
+  gap: 12px !important;
+}
+
 .pacha-swal-confirm {
-  background: linear-gradient(135deg, var(--navy) 0%, var(--teal) 100%) !important;
-  color: #ffffff !important;
+  background: linear-gradient(135deg, #0d767d 0%, #14b8a6 50%, #2dd4bf 100%) !important;
+  color: #022023 !important;
   border: none !important;
-  padding: 11px 24px !important;
+  padding: 12px 28px !important;
   border-radius: 999px !important;
-  font-weight: 700 !important;
-  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  font-size: 14px !important;
   cursor: pointer !important;
-  margin-left: 10px !important;
-  box-shadow: 0 6px 18px rgba(22, 183, 193, 0.35) !important;
-  transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+  box-shadow: 0 6px 20px rgba(20, 184, 166, 0.45) !important;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
+
 .pacha-swal-confirm:hover {
-  transform: translateY(-1px) !important;
-  box-shadow: 0 8px 24px rgba(22, 183, 193, 0.5) !important;
+  transform: translateY(-2px) scale(1.02) !important;
+  box-shadow: 0 10px 28px rgba(45, 212, 191, 0.6) !important;
 }
+
 .pacha-swal-danger {
-  background: linear-gradient(135deg, #c93b3b 0%, #e55353 100%) !important;
+  background: linear-gradient(135deg, #b91c1c 0%, #ef4444 100%) !important;
   color: #ffffff !important;
   border: none !important;
-  padding: 11px 24px !important;
+  padding: 12px 28px !important;
+  border-radius: 999px !important;
+  font-weight: 800 !important;
+  font-size: 14px !important;
+  cursor: pointer !important;
+  box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4) !important;
+  transition: all 0.22s ease !important;
+}
+
+.pacha-swal-danger:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 10px 28px rgba(239, 68, 68, 0.6) !important;
+}
+
+.pacha-swal-cancel {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ccfbf1 !important;
+  border: 1px solid rgba(45, 212, 191, 0.28) !important;
+  padding: 12px 24px !important;
   border-radius: 999px !important;
   font-weight: 700 !important;
-  font-size: 13.5px !important;
+  font-size: 14px !important;
   cursor: pointer !important;
-  margin-left: 10px !important;
-  box-shadow: 0 6px 18px rgba(229, 83, 83, 0.3) !important;
+  transition: background 0.2s ease, border-color 0.2s ease !important;
 }
-.pacha-swal-cancel {
-  background: #f3f7f8 !important;
-  color: var(--ink-secondary) !important;
-  border: 1px solid var(--card-border) !important;
-  padding: 11px 22px !important;
-  border-radius: 999px !important;
-  font-weight: 600 !important;
-  font-size: 13.5px !important;
-  cursor: pointer !important;
-}
+
 .pacha-swal-cancel:hover {
-  background: #e6eff0 !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(45, 212, 191, 0.5) !important;
 }
+
 .pacha-swal-input {
   border-radius: 12px !important;
-  border: 1.5px solid var(--line) !important;
-  height: 44px !important;
+  background: rgba(2, 28, 31, 0.7) !important;
+  border: 1.5px solid rgba(45, 212, 191, 0.3) !important;
+  color: #ffffff !important;
+  height: 46px !important;
   font-size: 14px !important;
-  padding: 0 14px !important;
+  padding: 0 16px !important;
   box-shadow: none !important;
 }
+
 .pacha-swal-input:focus {
-  border-color: var(--teal) !important;
-  box-shadow: 0 0 0 3px rgba(22, 183, 193, 0.15) !important;
+  border-color: #2dd4bf !important;
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.2) !important;
+  outline: none !important;
 }
+
+/* SweetAlert2 Iconos Adaptados al Tema Oscuro Teal */
+.swal2-icon.swal2-success {
+  border-color: #2dd4bf !important;
+  color: #2dd4bf !important;
+  box-shadow: 0 0 24px rgba(45, 212, 191, 0.35) !important;
+}
+.swal2-icon.swal2-success .swal2-success-ring {
+  border: 0.25em solid rgba(45, 212, 191, 0.35) !important;
+}
+.swal2-icon.swal2-success .swal2-success-line-tip,
+.swal2-icon.swal2-success .swal2-success-line-long {
+  background-color: #2dd4bf !important;
+  box-shadow: 0 0 8px #2dd4bf !important;
+}
+.swal2-icon.swal2-success .swal2-success-circular-line-left,
+.swal2-icon.swal2-success .swal2-success-circular-line-right,
+.swal2-icon.swal2-success .swal2-success-fix {
+  background: transparent !important;
+}
+
+.swal2-icon.swal2-error {
+  border-color: #f87171 !important;
+  color: #f87171 !important;
+  box-shadow: 0 0 24px rgba(248, 113, 113, 0.35) !important;
+}
+.swal2-icon.swal2-error .swal2-x-mark-line-left,
+.swal2-icon.swal2-error .swal2-x-mark-line-right {
+  background-color: #f87171 !important;
+}
+
+.swal2-icon.swal2-info {
+  border-color: #38bdf8 !important;
+  color: #38bdf8 !important;
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.35) !important;
+}
+
+.swal2-icon.swal2-warning {
+  border-color: #fbbf24 !important;
+  color: #fbbf24 !important;
+  box-shadow: 0 0 24px rgba(251, 191, 36, 0.35) !important;
+}
+
+.swal2-close {
+  color: #a7f3d0 !important;
+  transition: color 0.2s ease, transform 0.2s ease !important;
+}
+.swal2-close:hover {
+  color: #ffffff !important;
+  transform: rotate(90deg) scale(1.1) !important;
+}
+
+.swal2-loader {
+  border-color: #2dd4bf transparent #2dd4bf transparent !important;
+}
+
+/* Toast Flotante Dark-Teal */
 .pacha-swal-toast-popup {
-  border-radius: 16px !important;
-  border: 1px solid var(--teal-border) !important;
-  box-shadow: 0 12px 32px rgba(4, 45, 49, 0.18) !important;
-  font-family: var(--font-main) !important;
+  background: linear-gradient(135deg, rgba(4, 45, 49, 0.96) 0%, rgba(7, 60, 66, 0.96) 100%) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border-radius: 18px !important;
+  border: 1px solid rgba(45, 212, 191, 0.4) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 24px rgba(20, 184, 166, 0.25) !important;
+  font-family: var(--font-main, 'Plus Jakarta Sans', sans-serif) !important;
+  color: #ffffff !important;
+  padding: 14px 18px !important;
+}
+
+.pacha-swal-toast-title {
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  margin: 0 !important;
+}
+
+.pacha-swal-progress-bar {
+  background: linear-gradient(90deg, #14b8a6, #2dd4bf, #5eead4) !important;
+  height: 3.5px !important;
 }
