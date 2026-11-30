@@ -93,11 +93,11 @@ class PachalabCmsController extends Controller
         }
 
         // 3. Sincronizar directamente con el repositorio PachaLab
-        $pachalabStorageDir = 'D:/Dave/Proyectos/Pachabol/Pachabol/Pachalab/storage/cms';
+        $pachalabStorageDir = $this->getPachalabStorageCmsDir();
         if (!File::exists($pachalabStorageDir)) {
             File::makeDirectory($pachalabStorageDir, 0755, true, true);
         }
-        $targetJsonFile = $pachalabStorageDir . '/pachalab_content.json';
+        $targetJsonFile = $this->getPachalabCmsFile();
         File::put($targetJsonFile, json_encode($formattedContent, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 
         return response()->json([
@@ -132,7 +132,7 @@ class PachalabCmsController extends Controller
      */
     public function getMailConfig()
     {
-        $cmsFile = 'D:/Dave/Proyectos/Pachabol/Pachabol/Pachalab/storage/cms/pachalab_content.json';
+        $cmsFile = $this->getPachalabCmsFile();
         $cms = [];
         if (File::exists($cmsFile)) {
             $cms = json_decode(File::get($cmsFile), true) ?: [];
@@ -200,11 +200,11 @@ class PachalabCmsController extends Controller
         }
 
         // 2. Sincronizar en JSON de PachaLab
-        $pachalabStorageDir = 'D:/Dave/Proyectos/Pachabol/Pachabol/Pachalab/storage/cms';
+        $pachalabStorageDir = $this->getPachalabStorageCmsDir();
         if (!File::exists($pachalabStorageDir)) {
             File::makeDirectory($pachalabStorageDir, 0755, true, true);
         }
-        $targetJsonFile = $pachalabStorageDir . '/pachalab_content.json';
+        $targetJsonFile = $this->getPachalabCmsFile();
         $currentJson = File::exists($targetJsonFile) ? json_decode(File::get($targetJsonFile), true) : [];
         if (!is_array($currentJson)) $currentJson = [];
 
@@ -228,7 +228,7 @@ class PachalabCmsController extends Controller
      */
     protected function updatePachalabEnv(array $fields): void
     {
-        $envPath = 'D:/Dave/Proyectos/Pachabol/Pachabol/Pachalab/.env';
+        $envPath = $this->getPachalabEnvFile();
         if (!File::exists($envPath)) return;
 
         $envContent = File::get($envPath);
@@ -273,7 +273,7 @@ class PachalabCmsController extends Controller
         }
 
         // Cargar configuración guardada como respaldo si algún campo viene vacío
-        $cmsFile = 'D:/Dave/Proyectos/Pachabol/Pachabol/Pachalab/storage/cms/pachalab_content.json';
+        $cmsFile = $this->getPachalabCmsFile();
         $cms = File::exists($cmsFile) ? (json_decode(File::get($cmsFile), true) ?: []) : [];
 
         $host = $request->input('mail_host') ?: ($cms['mail_host'] ?? 'mail.pachabol.com');
@@ -341,7 +341,7 @@ class PachalabCmsController extends Controller
     public function getCotizaciones()
     {
         // Sincronizar registros desde Pachalab cotizaciones_log.json si existen nuevos
-        $logFile = 'D:/Dave/Proyectos/Pachabol/Pachabol/Pachalab/storage/cms/cotizaciones_log.json';
+        $logFile = $this->getPachalabCotizacionesLogFile();
         if (File::exists($logFile)) {
             $logItems = json_decode(File::get($logFile), true);
             if (is_array($logItems)) {
@@ -401,7 +401,7 @@ class PachalabCmsController extends Controller
         $cot->save();
 
         // Sincronizar también en JSON si existe
-        $logFile = 'D:/Dave/Proyectos/Pachabol/Pachabol/Pachalab/storage/cms/cotizaciones_log.json';
+        $logFile = $this->getPachalabCotizacionesLogFile();
         if (File::exists($logFile)) {
             $logItems = json_decode(File::get($logFile), true);
             if (is_array($logItems)) {
@@ -430,7 +430,7 @@ class PachalabCmsController extends Controller
         $codigo = $cot->codigo;
         $cot->delete();
 
-        $logFile = 'D:/Dave/Proyectos/Pachabol/Pachabol/Pachalab/storage/cms/cotizaciones_log.json';
+        $logFile = $this->getPachalabCotizacionesLogFile();
         if (File::exists($logFile)) {
             $logItems = json_decode(File::get($logFile), true);
             if (is_array($logItems)) {
@@ -629,5 +629,55 @@ class PachalabCmsController extends Controller
                 ],
             ],
         ]);
+    }
+
+    /**
+     * Obtiene la ruta física del directorio de PachaLab (en local Windows y hosting cPanel/Linux).
+     */
+    protected function getPachalabPath(): string
+    {
+        if ($custom = env('PACHALAB_PATH')) {
+            if (File::isDirectory($custom)) {
+                return rtrim($custom, '/\\');
+            }
+        }
+
+        $candidates = [
+            base_path('../pachalab.pachabol.com'),
+            base_path('../pachalab'),
+            base_path('../Pachalab'),
+            dirname(base_path()) . '/pachalab.pachabol.com',
+            dirname(base_path()) . '/pachalab',
+            dirname(base_path()) . '/Pachalab',
+            'D:/Dave/Proyectos/Pachabol/Pachabol/Pachalab',
+        ];
+
+        foreach ($candidates as $candidate) {
+            if (File::isDirectory($candidate)) {
+                return realpath($candidate) ?: $candidate;
+            }
+        }
+
+        return base_path('../pachalab.pachabol.com');
+    }
+
+    protected function getPachalabStorageCmsDir(): string
+    {
+        return $this->getPachalabPath() . '/storage/cms';
+    }
+
+    protected function getPachalabCmsFile(): string
+    {
+        return $this->getPachalabStorageCmsDir() . '/pachalab_content.json';
+    }
+
+    protected function getPachalabEnvFile(): string
+    {
+        return $this->getPachalabPath() . '/.env';
+    }
+
+    protected function getPachalabCotizacionesLogFile(): string
+    {
+        return $this->getPachalabStorageCmsDir() . '/cotizaciones_log.json';
     }
 }
