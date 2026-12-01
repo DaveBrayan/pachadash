@@ -316,15 +316,11 @@ class PachalabCmsController extends Controller
         Config::set('mail.mailers.smtp.port', $port);
         Config::set('mail.mailers.smtp.username', $user);
         Config::set('mail.mailers.smtp.password', $pass);
+        Config::set('mail.mailers.smtp.verify_peer', false);
         Config::set('mail.from.address', $from);
         Config::set('mail.from.name', $name);
-        Config::set('mail.mailers.smtp.stream', [
-            'ssl' => [
-                'allow_self_signed' => true,
-                'verify_peer' => false,
-                'verify_peer_name' => false,
-            ]
-        ]);
+
+        Mail::purge('smtp');
 
         try {
             $html = "
@@ -340,7 +336,7 @@ class PachalabCmsController extends Controller
               <p style='color:#229c71; font-size:13px; font-weight:bold; margin-bottom:0;'>La configuración SMTP funciona correctamente para enviar cotizaciones.</p>
             </div>";
 
-            Mail::html($html, function ($message) use ($targetEmail, $from, $name) {
+            Mail::mailer('smtp')->html($html, function ($message) use ($targetEmail, $from, $name) {
                 $message->to($targetEmail)
                         ->from($from, $name)
                         ->subject("✓ Correo de Prueba SMTP — {$name}");
