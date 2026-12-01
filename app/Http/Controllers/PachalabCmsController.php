@@ -128,15 +128,35 @@ class PachalabCmsController extends Controller
     }
 
     /**
+     * Carga la configuración de correo priorizando la base de datos MySQL sobre el JSON de respaldo.
+     */
+    protected function loadMailSettings(): array
+    {
+        $jsonCms = [];
+        $cmsFile = $this->getPachalabCmsFile();
+        if (File::exists($cmsFile)) {
+            $jsonCms = json_decode(File::get($cmsFile), true) ?: [];
+        }
+
+        $dbMail = [];
+        try {
+            $dbMail = PachalabContent::where('page', 'mail_settings')
+                ->orWhere('key', 'like', 'mail_%')
+                ->pluck('value', 'key')
+                ->toArray();
+        } catch (\Throwable $e) {
+            // Fallback a JSON si falla la lectura en BD
+        }
+
+        return !empty($dbMail) ? array_merge($jsonCms, $dbMail) : $jsonCms;
+    }
+
+    /**
      * Obtiene la configuración de correo SMTP para cotizaciones.
      */
     public function getMailConfig()
     {
-        $cmsFile = $this->getPachalabCmsFile();
-        $cms = [];
-        if (File::exists($cmsFile)) {
-            $cms = json_decode(File::get($cmsFile), true) ?: [];
-        }
+        $cms = $this->loadMailSettings();
 
         $config = [
             'mail_from_address' => $cms['mail_from_address'] ?? 'notificaciones@pachabol.com',
@@ -199,7 +219,7 @@ class PachalabCmsController extends Controller
             );
         }
 
-        // 2. Sincronizar en JSON de PachaLab
+        // 2. Sincronizar en JSON de PachaLab sin exponer mail_password en texto plano
         $pachalabStorageDir = $this->getPachalabStorageCmsDir();
         if (!File::exists($pachalabStorageDir)) {
             File::makeDirectory($pachalabStorageDir, 0755, true, true);
@@ -209,8 +229,12 @@ class PachalabCmsController extends Controller
         if (!is_array($currentJson)) $currentJson = [];
 
         foreach ($fields as $k => $v) {
+            if ($k === 'mail_password') {
+                continue;
+            }
             $currentJson[$k] = $v;
         }
+        unset($currentJson['mail_password']);
         File::put($targetJsonFile, json_encode($currentJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 
         // 3. Sincronizar variables MAIL en Pachalab .env
@@ -272,9 +296,8 @@ class PachalabCmsController extends Controller
             ], 422);
         }
 
-        // Cargar configuración guardada como respaldo si algún campo viene vacío
-        $cmsFile = $this->getPachalabCmsFile();
-        $cms = File::exists($cmsFile) ? (json_decode(File::get($cmsFile), true) ?: []) : [];
+        // Cargar configuración guardada en MySQL / respaldo si algún campo viene vacío
+        $cms = $this->loadMailSettings();
 
         $host = $request->input('mail_host') ?: ($cms['mail_host'] ?? 'mail.pachabol.com');
         $port = (int) ($request->input('mail_port') ?: ($cms['mail_port'] ?? 465));
