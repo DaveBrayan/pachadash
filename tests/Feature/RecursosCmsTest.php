@@ -321,8 +321,10 @@ class RecursosCmsTest extends TestCase
             ->assertStatus(200)
             ->assertJsonFragment(['slug' => 'mineria-metalurgia']);
 
+        $adminUser = User::factory()->create(['name' => 'Admin Creacion']);
+
         // Crear producto completo con precios, galería, módulos y carpetas
-        $createProd = $this->postJson('/api/recursos/products', [
+        $createProd = $this->actingAs($adminUser)->postJson('/api/recursos/products', [
             'title' => 'Pack Especial Auditoría Ambiental',
             'slug' => 'pack-especial-auditoria-ambiental',
             'category_slug' => 'mineria-metalurgia',
@@ -348,8 +350,16 @@ class RecursosCmsTest extends TestCase
                 ],
             ],
         ]);
-        $createProd->assertStatus(200)->assertJson(['status' => 'success']);
+        $createProd->assertStatus(200)
+            ->assertJson(['status' => 'success'])
+            ->assertJsonPath('product.created_by_name', 'Admin Creacion');
         $prodId = $createProd->json('product.id');
+
+        // El último producto creado aparece primero en la lista
+        $this->getJson('/api/recursos/products')
+            ->assertStatus(200)
+            ->assertJsonPath('products.0.slug', 'pack-especial-auditoria-ambiental')
+            ->assertJsonPath('products.0.created_by_name', 'Admin Creacion');
 
         $this->getJson('/api/recursos/products?q=Auditoria')
             ->assertStatus(200)

@@ -30,6 +30,8 @@ class RecursosProduct extends Model
         'folders',
         'bonus',
         'sort_order',
+        'created_by_id',
+        'created_by_name',
     ];
 
     protected function casts(): array

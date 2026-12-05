@@ -283,6 +283,7 @@ class RecursosCmsController extends Controller
                         'badge' => 'Sin costo adicional',
                     ],
                     'sort_order' => $idx + 1,
+                    'created_by_name' => 'Catálogo Inicial',
                 ]
             );
         }
@@ -626,7 +627,7 @@ class RecursosCmsController extends Controller
         $cat = trim((string) $request->query('category', 'todos'));
         $featuredOnly = $request->boolean('featured', false);
 
-        $query = RecursosProduct::query()->orderBy('sort_order')->orderByDesc('id');
+        $query = RecursosProduct::query()->orderByDesc('id');
 
         if ($cat !== '' && $cat !== 'todos') {
             $query->where('category_slug', $cat);
@@ -750,6 +751,8 @@ class RecursosCmsController extends Controller
             $msg = 'Producto actualizado con todos sus módulos, precios, galería y carpetas.';
         } else {
             $data['sort_order'] = (int) (RecursosProduct::max('sort_order') + 1);
+            $data['created_by_id'] = $request->user()?->id;
+            $data['created_by_name'] = $request->user()?->name ?: 'Administrador PachaDash';
             $product = RecursosProduct::create($data);
             $msg = '¡Nuevo producto creado en Recursos Pachabol!';
         }
@@ -774,7 +777,7 @@ class RecursosCmsController extends Controller
         ]);
     }
 
-    public function duplicateProduct($id): JsonResponse
+    public function duplicateProduct(Request $request, $id): JsonResponse
     {
         $orig = RecursosProduct::findOrFail($id);
         $copy = $orig->replicate();
@@ -782,6 +785,8 @@ class RecursosCmsController extends Controller
         $copy->title = $orig->title . ' (Copia)';
         $copy->featured = false;
         $copy->sort_order = (int) (RecursosProduct::max('sort_order') + 1);
+        $copy->created_by_id = $request->user()?->id;
+        $copy->created_by_name = $request->user()?->name ?: 'Administrador PachaDash';
         $copy->save();
 
         return response()->json([

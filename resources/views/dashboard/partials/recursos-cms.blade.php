@@ -724,6 +724,7 @@
               <th>Precios (Bs.)</th>
               <th>Contenido</th>
               <th>Destacado</th>
+              <th>Creación / Usuario</th>
               <th style="text-align:right;">Acciones</th>
             </tr>
           </thead>

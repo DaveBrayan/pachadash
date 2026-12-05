@@ -645,10 +645,20 @@
     const pageItems = list.slice(offset, offset + perPage);
 
     if (!pageItems.length) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--muted);">No hay productos con ese filtro.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:28px; color:var(--muted);">No hay productos con ese filtro.</td></tr>';
       renderRecPaginationBar('recProductsPaginationBar', { current_page: 1, last_page: 1, total: 0, from: 0, to: 0 }, 'goToRecProductsPage');
       return;
     }
+
+    const formatProdDate = (raw) => {
+      if (!raw) return '—';
+      const d = new Date(raw);
+      if (!Number.isNaN(d.getTime())) {
+        return d.toLocaleDateString('es-BO', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' +
+          d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false });
+      }
+      return String(raw).slice(0, 16).replace('T', ' ');
+    };
 
     tbody.innerHTML = pageItems.map((p, idx) => {
       const rowNum = offset + idx + 1;
@@ -657,6 +667,8 @@
       const folders = Array.isArray(p.folders) ? p.folders : [];
       const filesCount = folders.reduce((acc, f) => acc + ((f.files || []).length), 0);
       const cover = (gallery[0] && gallery[0].src) ? gallery[0].src : 'images/card-syso-pro.jpg';
+      const createdAtStr = formatProdDate(p.created_at);
+      const createdByStr = p.created_by_name || 'Catálogo Inicial';
 
       return `
         <tr>
@@ -694,6 +706,10 @@
               ${p.featured ? '⭐ En Home' : '☆ Estándar'}
             </button>
           </td>
+          <td style="font-size:11.5px; color:var(--ink-secondary); white-space:nowrap;">
+            <strong style="display:block; color:var(--ink);">${escapeRecHtml(createdAtStr)}</strong>
+            <small style="color:var(--muted);">👤 ${escapeRecHtml(createdByStr)}</small>
+          </td>
           <td style="text-align:right; white-space:nowrap;">
             <div class="actions-buttons-cell">
               <button type="button" class="btn-action-icon" title="Ver detalle desplegable" onclick="toggleRecProductDetail(${p.id})">${REC_SVG_EYE}</button>
@@ -704,7 +720,7 @@
           </td>
         </tr>
         <tr id="rec-expand-row-${p.id}" class="rec-expand-detail-row" style="display:none;">
-          <td colspan="7" style="padding:0;">
+          <td colspan="8" style="padding:0;">
             <div class="rec-expand-detail-box">
               <div class="rec-expand-col">
                 <h5>🖼️ Galería &amp; Oferta</h5>
