@@ -250,8 +250,9 @@ class RecursosCmsController extends Controller
             }
 
             $meta = $featuredMeta[$slug] ?? null;
+            $seedCreatedAt = \Carbon\Carbon::create(2026, 12, 1, 12, 0, 0)->subMinutes($idx + 1);
 
-            RecursosProduct::updateOrCreate(
+            $seededProd = RecursosProduct::updateOrCreate(
                 ['slug' => $slug],
                 [
                     'category_slug' => $classif['category_slug'],
@@ -286,6 +287,12 @@ class RecursosCmsController extends Controller
                     'created_by_name' => 'Catálogo Inicial',
                 ]
             );
+
+            if ($seededProd->wasRecentlyCreated) {
+                \Illuminate\Support\Facades\DB::table('recursos_products')
+                    ->where('id', $seededProd->id)
+                    ->update(['created_at' => $seedCreatedAt]);
+            }
         }
     }
 
@@ -627,7 +634,7 @@ class RecursosCmsController extends Controller
         $cat = trim((string) $request->query('category', 'todos'));
         $featuredOnly = $request->boolean('featured', false);
 
-        $query = RecursosProduct::query()->orderByDesc('id');
+        $query = RecursosProduct::query()->orderByDesc('created_at')->orderByDesc('id');
 
         if ($cat !== '' && $cat !== 'todos') {
             $query->where('category_slug', $cat);

@@ -355,11 +355,12 @@ class RecursosCmsTest extends TestCase
             ->assertJsonPath('product.created_by_name', 'Admin Creacion');
         $prodId = $createProd->json('product.id');
 
-        // El último producto creado aparece primero en la lista
+        // El último producto creado aparece primero y luego Sistema Gerencial 360 del catálogo inicial
         $this->getJson('/api/recursos/products')
             ->assertStatus(200)
             ->assertJsonPath('products.0.slug', 'pack-especial-auditoria-ambiental')
-            ->assertJsonPath('products.0.created_by_name', 'Admin Creacion');
+            ->assertJsonPath('products.0.created_by_name', 'Admin Creacion')
+            ->assertJsonPath('products.1.slug', 'sistema-gerencial-360');
 
         $this->getJson('/api/recursos/products?q=Auditoria')
             ->assertStatus(200)
