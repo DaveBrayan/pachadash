@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class RecursosCommerceController extends Controller
@@ -318,6 +320,22 @@ class RecursosCommerceController extends Controller
         }
     }
 
+    protected function resolveRecursosPublicUrl(): string
+    {
+        $configured = trim((string) env('RECURSOS_PUBLIC_URL', ''));
+        if ($configured !== '') {
+            return rtrim($configured, '/');
+        }
+
+        $ret = trim((string) SystemSetting::getValue('libelula_url_retorno', 'https://recursos.pachabol.com/mi-perfil'));
+        $parts = parse_url($ret);
+        if (!empty($parts['scheme']) && !empty($parts['host'])) {
+            return $parts['scheme'] . '://' . $parts['host'] . (!empty($parts['port']) ? ':' . $parts['port'] : '');
+        }
+
+        return 'https://recursos.pachabol.com';
+    }
+
     public function resetClientPassword(Request $request, int $id): JsonResponse
     {
         $db = $this->recursosDb();
@@ -326,23 +344,75 @@ class RecursosCommerceController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Cliente no encontrado.'], 404);
         }
 
+        $mode = trim((string) $request->input('mode', 'manual'));
+        $loginUrl = $this->resolveRecursosPublicUrl();
+
+        if ($mode === 'email_link') {
+            if (!filter_var($client->email ?? '', FILTER_VALIDATE_EMAIL)) {
+                return response()->json(['status' => 'error', 'message' => 'El cliente no tiene un correo electrónico válido.'], 422);
+            }
+
+            $token = Str::random(48);
+            $updates = ['updated_at' => now()];
+            if (Schema::connection('recursos_db')->hasColumn('users', 'reset_token')) {
+                $updates['reset_token'] = hash('sha256', $token);
+                $updates['reset_token_expires_at'] = now()->addHours(2);
+            }
+            $db->table('users')->where('id', $id)->update($updates);
+
+            $resetUrl = $loginUrl . '/restablecer-contrasena/' . $token . '?email=' . urlencode((string) $client->email);
+            $mailResult = $this->sendClientPasswordResetLinkEmail($client, $resetUrl);
+            if (!$mailResult['ok']) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $mailResult['message'] ?? 'No se pudo enviar el correo de restablecimiento.',
+                ], 422);
+            }
+
+            return response()->json([
+                'status' => 'success',
+                'mode' => 'email_link',
+                'email_sent' => true,
+                'message' => "Enlace de restablecimiento enviado a {$client->email} desde Notificaciones Pachabol.",
+            ]);
+        }
+
         $tempPass = trim((string) $request->input('password', ''));
         if ($tempPass === '') {
             $tempPass = 'PachaRec' . random_int(1000, 9999) . '!';
         }
 
-        $db->table('users')->where('id', $id)->update([
+        $updates = [
             'password' => Hash::make($tempPass),
             'updated_at' => now(),
-        ]);
+        ];
+        if (Schema::connection('recursos_db')->hasColumn('users', 'must_change_password')) {
+            $updates['must_change_password'] = 1;
+        }
+        $db->table('users')->where('id', $id)->update($updates);
 
         $emailNotice = $this->sendClientPasswordResetEmail($client, $tempPass);
+        $username = !empty($client->username) ? $client->username : $client->email;
+        $waMessage = implode("\n", [
+            "Hola *{$client->name}*, 👋",
+            "",
+            "Se restableció tu acceso en *Recursos Pachabol*. Tus accesos son los siguientes:",
+            "",
+            "👤 *Usuario:* {$username}",
+            "📧 *Correo:* {$client->email}",
+            "🔑 *Contraseña provisional:* {$tempPass}",
+            "🔗 *Ingresa aquí:* {$loginUrl}",
+            "",
+            "⚠️ _Por seguridad, al ingresar con esta contraseña provisional deberás cambiarla por una nueva contraseña personal._",
+        ]);
 
         return response()->json([
             'status' => 'success',
+            'mode' => 'manual',
             'temp_password' => $tempPass,
+            'whatsapp_message' => $waMessage,
             'email_sent' => $emailNotice,
-            'message' => "Contraseña restablecida para {$client->name}. Nueva clave provisional: {$tempPass}" . ($emailNotice ? ' (Notificación enviada por correo).' : ''),
+            'message' => "Contraseña provisional generada para {$client->name}: {$tempPass}",
         ]);
     }
 
@@ -476,6 +546,40 @@ class RecursosCommerceController extends Controller
             return true;
         } catch (\Throwable $e) {
             return false;
+        }
+    }
+
+    protected function sendClientPasswordResetLinkEmail(object $client, string $resetUrl): array
+    {
+        $smtp = $this->applyDbSmtpConfig();
+        if (!$smtp['ready']) {
+            return ['ok' => false, 'message' => $smtp['reason']];
+        }
+
+        try {
+            $name = e((string) $client->name);
+            $username = e((string) ($client->username ?? $client->email));
+            $safeUrl = e($resetUrl);
+            $html = "
+                <div style='font-family:Arial,sans-serif; max-width:560px; margin:0 auto; padding:24px; border:1px solid #dbe7f0; border-radius:16px; background:#ffffff;'>
+                    <h2 style='color:#06454a; margin-top:0;'>🔐 Restablecer Contraseña — Recursos Pachabol</h2>
+                    <p style='color:#334155;'>Hola <strong>{$name}</strong> (usuario: <strong>{$username}</strong>), desde administración te enviamos este enlace para restablecer tu contraseña:</p>
+                    <p style='margin:22px 0;'>
+                        <a href='{$safeUrl}' style='display:inline-block; background:#05b66c; color:#fff; text-decoration:none; padding:12px 24px; border-radius:999px; font-weight:700;'>Restablecer Mi Contraseña</a>
+                    </p>
+                    <p style='font-size:12px; color:#64748b;'>Este enlace es válido por 2 horas.<br><span style='word-break:break-all;'>{$safeUrl}</span></p>
+                </div>
+            ";
+
+            Mail::html($html, function ($msg) use ($client, $smtp) {
+                $msg->from($smtp['from'], $smtp['fromName'])
+                    ->to($client->email)
+                    ->subject('🔐 Enlace para restablecer contraseña — Recursos Pachabol');
+            });
+
+            return ['ok' => true];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => 'Error SMTP al enviar correo: ' . $e->getMessage()];
         }
     }
 

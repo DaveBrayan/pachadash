@@ -147,12 +147,16 @@ class RecursosCmsTest extends TestCase
         $schema->create('users', function ($t) {
             $t->id();
             $t->string('name');
+            $t->string('username')->nullable();
             $t->string('email')->unique();
             $t->string('phone')->nullable();
             $t->string('company')->nullable();
             $t->string('nit')->nullable();
             $t->string('city')->nullable();
             $t->string('password');
+            $t->boolean('must_change_password')->default(false);
+            $t->string('reset_token')->nullable();
+            $t->timestamp('reset_token_expires_at')->nullable();
             $t->timestamps();
         });
         $schema->create('orders', function ($t) {
@@ -265,12 +269,24 @@ class RecursosCmsTest extends TestCase
                 'city' => 'Santa Cruz',
             ]);
 
-        $resetResp = $this->postJson("/api/recursos/clients/{$clientId}/reset-password");
+        $resetResp = $this->postJson("/api/recursos/clients/{$clientId}/reset-password", [
+            'mode' => 'manual',
+        ]);
         $resetResp->assertStatus(200)
-            ->assertJson(['status' => 'success']);
+            ->assertJson(['status' => 'success', 'mode' => 'manual']);
         $newPass = $resetResp->json('temp_password');
+        $this->assertStringContainsString('*Recursos Pachabol*', (string) $resetResp->json('whatsapp_message'));
         $updatedUser = $db->table('users')->where('id', $clientId)->first();
         $this->assertTrue(Hash::check($newPass, $updatedUser->password));
+        $this->assertEquals(1, $updatedUser->must_change_password);
+
+        // Enviar correo con enlace de restablecimiento
+        $emailReset = $this->postJson("/api/recursos/clients/{$clientId}/reset-password", [
+            'mode' => 'email_link',
+        ]);
+        $emailReset->assertStatus(200)
+            ->assertJson(['status' => 'success', 'mode' => 'email_link', 'email_sent' => true]);
+        $this->assertNotNull($db->table('users')->where('id', $clientId)->first()->reset_token);
 
         $this->deleteJson("/api/recursos/clients/{$clientId}")
             ->assertStatus(200)

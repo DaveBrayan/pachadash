@@ -2235,31 +2235,155 @@
     });
   };
 
-  window.resetRecursosClientPassword = async function (id) {
+  window.resetRecursosClientPassword = function (id) {
     const c = recClientsCache.find(item => Number(item.id) === Number(id));
-    if (!c) return;
-    const ok = await confirmRec(
-      'Restablecer Contraseña',
-      `¿Generar una nueva contraseña provisional para <strong>${escapeRecHtml(c.name)}</strong> (${escapeRecHtml(c.email)})?`,
-      'Sí, restablecer',
-      false
-    );
-    if (!ok) return;
+    if (!c || typeof Swal === 'undefined') return;
 
-    try {
-      const res = await fetch(`/api/recursos/clients/${id}/reset-password`, {
-        method: 'POST',
-        headers: { 'X-CSRF-TOKEN': csrfToken() }
-      });
-      const data = await res.json();
-      if (res.ok && data.status === 'success') {
-        alertRecSuccess('¡Contraseña Restablecida!', data.message);
-      } else {
-        alertRecError('Error', data.message || 'No se pudo restablecer la contraseña.');
+    Swal.fire({
+      title: `🔑 Restablecer Contraseña`,
+      html: `
+        <div id="recResetSwalBody" class="pacha-swal-body-text" style="text-align:left; font-size:13.5px;">
+          <p style="margin:0 0 10px;">Cliente: <strong>${escapeRecHtml(c.name)}</strong> ${c.username ? `(<span style="color:#1e40af;">@${escapeRecHtml(c.username)}</span>)` : ''}<br>
+          Correo: <strong>${escapeRecHtml(c.email)}</strong></p>
+
+          <div id="recResetFeedback" style="display:none; padding:10px 12px; border-radius:10px; font-size:12.5px; margin-bottom:12px;"></div>
+
+          <div id="recResetStepChoose" style="display:grid; gap:10px;">
+            <button type="button" id="recBtnSendResetEmail" class="btn-pacha-cms btn-pacha-outline" style="width:100%; justify-content:center; padding:10px 14px;">
+              📧 Enviar correo de restablecimiento
+            </button>
+
+            <div style="border-top:1px solid #e2e8f0; padding-top:10px; margin-top:2px;">
+              <label for="recManualTempPassInput" style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:5px;">
+                Contraseña provisional (opcional — vacío genera automática):
+              </label>
+              <input type="text" id="recManualTempPassInput" class="pacha-input" placeholder="Ej. Pacha2026! (o deja vacío)" style="margin-bottom:8px;" />
+              <button type="button" id="recBtnManualReset" class="btn-pacha-cms btn-pacha-primary" style="width:100%; justify-content:center; padding:10px 14px;">
+                🔐 Restablecer desde aquí (texto WhatsApp)
+              </button>
+            </div>
+          </div>
+
+          <div id="recResetStepResult" style="display:none; margin-top:6px;">
+            <label style="display:block; font-size:12px; font-weight:700; color:#06454a; margin-bottom:6px;">
+              Mensaje listo para enviar por WhatsApp (con negritas):
+            </label>
+            <textarea id="recWaResetMsgBox" rows="9" readonly style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc; font-size:12.5px; line-height:1.45; color:#0f172a; font-family:inherit; resize:vertical;"></textarea>
+            <div style="display:flex; gap:8px; margin-top:10px;">
+              <button type="button" id="recBtnCopyWaMsg" class="btn-pacha-cms btn-pacha-primary" style="flex:1; justify-content:center;">
+                📋 Copiar mensaje
+              </button>
+            </div>
+          </div>
+        </div>
+      `,
+      showConfirmButton: true,
+      confirmButtonText: 'Cerrar',
+      allowOutsideClick: false,
+      customClass: {
+        popup: 'pacha-swal-popup',
+        title: 'pacha-swal-title',
+        htmlContainer: 'pacha-swal-html',
+        confirmButton: 'pacha-swal-cancel',
+        actions: 'pacha-swal-actions'
+      },
+      buttonsStyling: false,
+      didOpen: () => {
+        const fb = document.getElementById('recResetFeedback');
+        const btnEmail = document.getElementById('recBtnSendResetEmail');
+        const btnManual = document.getElementById('recBtnManualReset');
+        const passInput = document.getElementById('recManualTempPassInput');
+        const stepChoose = document.getElementById('recResetStepChoose');
+        const stepResult = document.getElementById('recResetStepResult');
+        const msgBox = document.getElementById('recWaResetMsgBox');
+        const btnCopy = document.getElementById('recBtnCopyWaMsg');
+
+        const showMsg = (txt, isErr = false) => {
+          if (!fb) return;
+          fb.style.display = 'block';
+          fb.style.background = isErr ? '#fee2e2' : '#dcfce7';
+          fb.style.color = isErr ? '#991b1b' : '#166534';
+          fb.style.border = isErr ? '1px solid #fecaca' : '1px solid #bbf7d0';
+          fb.textContent = txt;
+        };
+
+        if (btnEmail) {
+          btnEmail.addEventListener('click', async () => {
+            btnEmail.disabled = true;
+            const orig = btnEmail.innerHTML;
+            btnEmail.innerHTML = 'Enviando enlace...';
+            try {
+              const res = await fetch(`/api/recursos/clients/${id}/reset-password`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+                body: JSON.stringify({ mode: 'email_link' })
+              });
+              const data = await res.json();
+              if (res.ok && data.status === 'success') {
+                showMsg('✅ ' + (data.message || 'Correo de restablecimiento enviado.'), false);
+              } else {
+                showMsg(data.message || 'No se pudo enviar el correo de restablecimiento.', true);
+              }
+            } catch (e) {
+              showMsg('Error de red al enviar correo.', true);
+            } finally {
+              btnEmail.disabled = false;
+              btnEmail.innerHTML = orig;
+            }
+          });
+        }
+
+        if (btnManual) {
+          btnManual.addEventListener('click', async () => {
+            btnManual.disabled = true;
+            const orig = btnManual.innerHTML;
+            btnManual.innerHTML = 'Generando clave...';
+            try {
+              const res = await fetch(`/api/recursos/clients/${id}/reset-password`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+                body: JSON.stringify({ mode: 'manual', password: passInput ? passInput.value.trim() : '' })
+              });
+              const data = await res.json();
+              if (res.ok && data.status === 'success') {
+                if (stepChoose) stepChoose.style.display = 'none';
+                if (stepResult) stepResult.style.display = 'block';
+                if (msgBox) msgBox.value = data.whatsapp_message || '';
+                showMsg('✅ Contraseña provisional lista. El cliente deberá cambiarla al ingresar.', false);
+              } else {
+                showMsg(data.message || 'No se pudo restablecer la contraseña.', true);
+              }
+            } catch (e) {
+              showMsg('Error de red al restablecer contraseña.', true);
+            } finally {
+              btnManual.disabled = false;
+              btnManual.innerHTML = orig;
+            }
+          });
+        }
+
+        if (btnCopy && msgBox) {
+          btnCopy.addEventListener('click', async () => {
+            try {
+              if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(msgBox.value);
+              } else {
+                msgBox.focus();
+                msgBox.select();
+                document.execCommand('copy');
+              }
+              btnCopy.innerHTML = '✓ ¡Mensaje copiado!';
+              setTimeout(() => { btnCopy.innerHTML = '📋 Copiar mensaje'; }, 2400);
+            } catch (e) {
+              msgBox.focus();
+              msgBox.select();
+              document.execCommand('copy');
+              btnCopy.innerHTML = '✓ ¡Mensaje copiado!';
+            }
+          });
+        }
       }
-    } catch (e) {
-      alertRecError('Error de Red', 'Error restableciendo contraseña.');
-    }
+    });
   };
 
   window.deleteRecursosClient = async function (id) {
