@@ -627,9 +627,9 @@ class PachalabCmsController extends Controller
             'ultimas' => array_slice($list, 0, 5),
             'general' => [
                 'modules_total' => 4,
-                'modules_active' => 1,
-                'modules_construction' => 3,
-                'deploy_pct' => 25,
+                'modules_active' => 2,
+                'modules_construction' => 2,
+                'deploy_pct' => 50,
                 'total_records' => $totalRecords,
                 'cms_total' => $cmsTotal,
                 'smtp_configured' => $smtpConfigured,

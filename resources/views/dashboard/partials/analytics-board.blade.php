@@ -186,8 +186,8 @@
               <em>En creación</em>
             </div>
             <div class="ux-eco-blank-row" role="button" tabindex="0" onclick="sidebarClickSystem('recursos')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sidebarClickSystem('recursos');}">
-              <span><i style="background:#cbd5e1;"></i>Recursos &amp; Datos</span>
-              <em>En creación</em>
+              <span><i style="background:#05b66c;"></i>Recursos Pachabol CMS</span>
+              <em style="color:#168d08; font-weight:700;">Operativo</em>
             </div>
           </div>
         @endif

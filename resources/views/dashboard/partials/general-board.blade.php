@@ -175,8 +175,8 @@
             <strong style="color:var(--muted);">En creación</strong>
           </div>
           <div class="ux-cat-row" style="cursor:pointer;" role="button" tabindex="0" onclick="sidebarClickSystem('recursos')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sidebarClickSystem('recursos');}">
-            <span><i style="background:#cbd5e1;"></i>Recursos &amp; Datos</span>
-            <strong style="color:var(--muted);">En creación</strong>
+            <span><i style="background:#05b66c;"></i>Recursos Pachabol CMS</span>
+            <strong style="color:#168d08;">Operativo</strong>
           </div>
         </div>
 

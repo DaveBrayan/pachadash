@@ -42,11 +42,11 @@ const pachaCatalog = {
     role: 'Módulo en Creación'
   },
   recursos: {
-    label: 'Recursos & Datos',
+    label: 'Recursos Pachabol (CMS)',
     icon: 'REC',
-    greeting: 'Recursos & Datos · Página en Creación',
-    sub: 'Módulo en desarrollo — actualmente solo PachaLab CMS está operativo',
-    role: 'Módulo en Creación'
+    greeting: 'Recursos Pachabol CMS 📁',
+    sub: 'Administración de páginas, categorías, productos y recursos digitales',
+    role: 'Administrador Recursos'
   }
 };
 
@@ -113,11 +113,11 @@ function triggerConnectPacha() {
   const title = document.getElementById('loaderSystemTitle');
   const sub = document.getElementById('loaderSystemSubtitle');
 
-  const isConstruction = ['landing', 'congress', 'recursos'].includes(targetSys);
+  const isConstruction = ['landing', 'congress'].includes(targetSys);
   // Actualizar textos dinámicos del cargador centrado
   if (title) title.textContent = isConstruction ? `${conf.label} — En Creación` : `Accediendo a ${conf.label}`;
   if (sub) sub.textContent = isConstruction
-    ? 'Este módulo se encuentra en creación. Solo PachaLab CMS opera actualmente.'
+    ? 'Este módulo se encuentra en creación. PachaLab CMS y Recursos Pachabol CMS operan actualmente.'
     : 'Sincronizando telemetría, módulos y datos reales desde MySQL...';
 
   // Mostrar el overlay de carga con efecto blur
@@ -157,7 +157,7 @@ function commitSystemSwitch(sysKey, initialTab) {
   try {
     const url = new URL(window.location.href);
     url.searchParams.set('sys', sysKey);
-    if (sysKey !== 'pachalab') {
+    if (sysKey !== 'pachalab' && sysKey !== 'recursos') {
       url.searchParams.delete('tab');
       url.searchParams.delete('page');
     }
@@ -186,16 +186,27 @@ function commitSystemSwitch(sysKey, initialTab) {
     icon.classList.toggle('active', icon.getAttribute('data-sys') === sysKey);
   });
 
-  // Alternar el sidebar dinámico entre Ecosistema Global y PachaLab CMS
+  // Alternar el sidebar dinámico entre Ecosistema Global, PachaLab CMS y Recursos Pachabol CMS
   const globalCluster = document.getElementById('sidebar-global-cluster');
   const pachaCluster = document.getElementById('sidebar-pachalab-cluster');
+  const recursosCluster = document.getElementById('sidebar-recursos-cluster');
   if (sysKey === 'pachalab') {
     if (globalCluster) globalCluster.style.display = 'none';
+    if (recursosCluster) recursosCluster.style.display = 'none';
     if (pachaCluster) pachaCluster.style.display = 'flex';
     const tabToUse = initialTab || localStorage.getItem('pachaActiveTab') || 'resumen';
     switchPachalabTab(tabToUse);
+  } else if (sysKey === 'recursos') {
+    if (globalCluster) globalCluster.style.display = 'none';
+    if (pachaCluster) pachaCluster.style.display = 'none';
+    if (recursosCluster) recursosCluster.style.display = 'flex';
+    const recTabToUse = initialTab || localStorage.getItem('recursosActiveTab') || 'resumen';
+    if (typeof switchRecursosTab === 'function') {
+      switchRecursosTab(recTabToUse);
+    }
   } else {
     if (pachaCluster) pachaCluster.style.display = 'none';
+    if (recursosCluster) recursosCluster.style.display = 'none';
     if (globalCluster) globalCluster.style.display = 'flex';
   }
 
@@ -3273,7 +3284,7 @@ function renderGeneralEcoDonutChart(canvasId, modulesActive, modulesConstruction
   uxChartRegistry[canvasId] = new Chart(canvas.getContext('2d'), {
     type: 'doughnut',
     data: {
-      labels: ['PachaLab CMS (Operativo)', 'En Creación (Landing, Congress, Recursos)'],
+      labels: ['Operativos (PachaLab, Recursos)', 'En Creación (Landing, Congress)'],
       datasets: [{
         data: [modulesActive, modulesConstruction],
         backgroundColor: ['#06454a', '#dce8ea'],
@@ -3391,7 +3402,7 @@ function renderGeneralPlatformBoard(data) {
   const elMod = document.getElementById('genPlatKpiModules');
   const elModDelta = document.getElementById('genPlatDeltaModules');
   if (elMod) elMod.textContent = `${modActive} / ${modTotal}`;
-  if (elModDelta) elModDelta.innerHTML = `<span>PachaLab</span><small>${modConstr} en creación</small>`;
+  if (elModDelta) elModDelta.innerHTML = `<span>PachaLab · Recursos</span><small>${modConstr} en creación</small>`;
   renderRibbonSparkline('genPlatSparkModules', [0, 0, 0, 1, 1, 1, modActive], '#06454a');
 
   const elUsr = document.getElementById('genPlatKpiUsers');
@@ -3525,11 +3536,11 @@ function renderGeneralPlatformBoard(data) {
       },
       {
         sys: 'recursos',
-        name: 'Recursos & Datos',
-        scope: 'Biblioteca digital, documentos técnicos y repositorio cloud',
-        live: '— (Sin datos)',
-        badge: '<span class="tag-badge tag-orange">En creación</span>',
-        cta: 'Ver estado'
+        name: 'Recursos Pachabol CMS',
+        scope: 'Edición web, categorías, productos por Steps, galería y carpetas',
+        live: 'Catálogo · Categorías · Páginas',
+        badge: '<span class="tag-badge tag-green">Operativo</span>',
+        cta: 'Entrar al CMS'
       }
     ];
 

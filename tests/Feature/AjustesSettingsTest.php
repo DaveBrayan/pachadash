@@ -1,0 +1,142 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\SystemSetting;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class AjustesSettingsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_ajustes_renders_libelula_and_notifications_tabs(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->get('/ajustes');
+
+        $response->assertStatus(200);
+        $response->assertSee('id="sec-payments"', false);
+        $response->assertSee('id="sec-notifications"', false);
+        $response->assertSee('id="set_libelula_appkey"', false);
+        $response->assertSee('id="set_mail_password"', false);
+        $response->assertSee('id="libelulaSystemsCardsGrid"', false);
+        $response->assertSee('Recursos Pachabol');
+        $response->assertSee('https://recursos.pachabol.com/api/libelula/callback');
+        $response->assertSee('Pasarela de Pagos (Libélula)');
+    }
+
+    public function test_ajustes_saves_libelula_and_notifications_in_db_without_modifying_env(): void
+    {
+        $envPath = base_path('.env');
+        $envBefore = file_exists($envPath) ? file_get_contents($envPath) : null;
+
+        $payload = [
+            'platform_name' => 'PachaDash Pro',
+            'ecosystem_name' => 'Pachabol Ecosistema Integral',
+            'timezone' => 'America/La_Paz',
+            'maintenance_mode' => false,
+            'require_2fa' => true,
+            'session_timeout_minutes' => 60,
+            'pachalab_api_key' => 'pk_test_123456',
+            'aws_s3_bucket' => 's3://pachabol-vault',
+
+            'libelula_enabled' => true,
+            'libelula_environment' => 'sandbox',
+            'libelula_api_url' => 'https://api.libelula.bo',
+            'libelula_appkey' => '588e5e10-d794-4910-91d2-b3952b54df4d',
+            'libelula_moneda' => 'BOB',
+            'libelula_systems' => [
+                [
+                    'key' => 'recursos',
+                    'name' => 'Recursos Pachabol',
+                    'badge' => 'Tienda Activa',
+                    'callback_url' => 'https://recursos.pachabol.com/api/libelula/callback',
+                    'url_retorno' => 'https://recursos.pachabol.com/mi-perfil',
+                    'expiration_hours' => 72,
+                    'is_active' => true,
+                ],
+                [
+                    'key' => 'pachacongress',
+                    'name' => 'PachaCongress',
+                    'badge' => 'Eventos & Congresos',
+                    'callback_url' => 'https://congresos.pachabol.com/api/libelula/callback',
+                    'url_retorno' => 'https://congresos.pachabol.com/mi-entrada',
+                    'expiration_hours' => 24,
+                    'is_active' => true,
+                ],
+            ],
+            'libelula_emite_factura' => true,
+            'libelula_tipo_factura' => 'Servicios',
+            'libelula_codigo_documento_sector' => '1',
+            'libelula_codigo_punto_venta' => 'PV-01',
+            'libelula_actividad_economica' => '620100',
+            'libelula_codigo_producto_sin' => '83141',
+            'libelula_expiration_hours' => 72,
+
+            'notify_quotes' => true,
+            'notify_payments' => true,
+            'notify_security' => true,
+            'mail_from_address' => 'notificaciones@pachabol.com',
+            'mail_from_name' => 'Pachabol Notificaciones',
+            'mail_notify_recipient' => 'finanzas@pachabol.com',
+            'mail_host' => 'mail.pachabol.com',
+            'mail_port' => 465,
+            'mail_encryption' => 'ssl',
+            'mail_username' => 'notificaciones@pachabol.com',
+            'mail_password' => 'secreto-smtp-2026',
+        ];
+
+        $res = $this->postJson('/api/ajustes/save', $payload);
+        $res->assertStatus(200)
+            ->assertJson(['status' => 'success'])
+            ->assertJsonPath('settings.has_libelula_appkey', true)
+            ->assertJsonPath('settings.has_mail_password', true)
+            ->assertJsonPath('settings.libelula_enabled', true);
+
+        $this->assertSame('588e5e10-d794-4910-91d2-b3952b54df4d', SystemSetting::getValue('libelula_appkey'));
+        $this->assertSame('secreto-smtp-2026', SystemSetting::getValue('mail_password'));
+        $this->assertSame('finanzas@pachabol.com', SystemSetting::getValue('mail_notify_recipient'));
+
+        $svc = app(\App\Services\LibelulaService::class);
+        $recursosRoutes = $svc->getSystemRoutes('recursos');
+        $congressRoutes = $svc->getSystemRoutes('pachacongress');
+        $this->assertSame('https://recursos.pachabol.com/api/libelula/callback', $recursosRoutes['callback_url']);
+        $this->assertSame(72, $recursosRoutes['expiration_hours']);
+        $this->assertSame('https://congresos.pachabol.com/api/libelula/callback', $congressRoutes['callback_url']);
+        $this->assertSame('https://congresos.pachabol.com/mi-entrada', $congressRoutes['url_retorno']);
+        $this->assertSame(24, $congressRoutes['expiration_hours']);
+
+        // Re-guardar con secretos vacíos preserva los ya guardados en BD
+        $payload['libelula_appkey'] = '';
+        $payload['mail_password'] = '';
+        $this->postJson('/api/ajustes/save', $payload)->assertStatus(200);
+        $this->assertSame('588e5e10-d794-4910-91d2-b3952b54df4d', SystemSetting::getValue('libelula_appkey'));
+        $this->assertSame('secreto-smtp-2026', SystemSetting::getValue('mail_password'));
+
+        if ($envBefore !== null) {
+            $this->assertSame($envBefore, file_get_contents($envPath));
+        }
+
+        // Probar conexión Libélula usando appkey almacenada en BD
+        Http::fake([
+            'https://api.libelula.bo/rest/deuda/consultar_pagos' => Http::response([
+                'error' => 0,
+                'mensaje' => '0 pagos encontrados.',
+                'datos' => [],
+            ], 200),
+        ]);
+
+        $testRes = $this->postJson('/api/ajustes/libelula/test', []);
+        $testRes->assertStatus(200)
+            ->assertJson(['status' => 'success']);
+
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://api.libelula.bo/rest/deuda/consultar_pagos'
+                && ($request['appkey'] ?? '') === '588e5e10-d794-4910-91d2-b3952b54df4d';
+        });
+    }
+}

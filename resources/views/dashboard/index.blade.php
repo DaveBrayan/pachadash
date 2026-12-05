@@ -35,8 +35,10 @@
   html[data-init-sys="pachalab"].pacha-hydrating #tabview-pachalab,
   html[data-init-sys="congress"].pacha-hydrating #tabview-congress,
   html[data-init-sys="recursos"].pacha-hydrating #tabview-recursos { display: block !important; }
-  html[data-init-sys="pachalab"].pacha-hydrating #sidebar-global-cluster { display: none !important; }
+  html[data-init-sys="pachalab"].pacha-hydrating #sidebar-global-cluster,
+  html[data-init-sys="recursos"].pacha-hydrating #sidebar-global-cluster { display: none !important; }
   html[data-init-sys="pachalab"].pacha-hydrating #sidebar-pachalab-cluster { display: flex !important; }
+  html[data-init-sys="recursos"].pacha-hydrating #sidebar-recursos-cluster { display: flex !important; }
   html[data-init-tab="resumen"].pacha-hydrating #pacha-panel-resumen,
   html[data-init-tab="edicion"].pacha-hydrating #pacha-panel-edicion,
   html[data-init-tab="servicios"].pacha-hydrating #pacha-panel-servicios,
@@ -156,6 +158,70 @@
           </div>
         </div>
       </div>
+
+      <!-- BLOQUE 3: MODO RECURSOS PACHABOL CMS -->
+      <div id="sidebar-recursos-cluster" class="sidebar-cluster" style="display: none;">
+        <div class="capsule-brand-gem pacha-return-gem" onclick="sidebarClickSystem('general')" title="← Volver al Ecosistema Pachabol">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#168d08" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          <span class="capsule-item-tooltip">← Salir a Ecosistema</span>
+        </div>
+
+        <div class="capsule-icon-item active" data-rec-tab="resumen" onclick="switchRecursosTab('resumen')">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+          <span class="capsule-item-tooltip">Dashboard Recursos</span>
+        </div>
+        <div class="capsule-icon-item" data-rec-tab="edicion" onclick="switchRecursosTab('edicion')">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span class="capsule-item-tooltip">Editar Página</span>
+        </div>
+        <div class="capsule-icon-item" data-rec-tab="categorias" onclick="switchRecursosTab('categorias')">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+          <span class="capsule-item-tooltip">Categorías</span>
+        </div>
+        <div class="capsule-icon-item" data-rec-tab="productos" onclick="switchRecursosTab('productos')">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+          <span class="capsule-item-tooltip">Productos y Recursos</span>
+        </div>
+        <div class="capsule-icon-item" data-rec-tab="marketing" onclick="switchRecursosTab('marketing')">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+          <span class="capsule-item-tooltip">Marketing · Cupones y Descuentos</span>
+        </div>
+        <div class="capsule-icon-item" data-rec-tab="ventas" onclick="switchRecursosTab('ventas')">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          <span class="capsule-item-tooltip">Ventas y Pedidos</span>
+        </div>
+        <div class="capsule-icon-item" data-rec-tab="comunidad" onclick="switchRecursosTab('comunidad')">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg>
+          <span class="capsule-item-tooltip">Aportes Comunidad</span>
+        </div>
+        <div class="capsule-icon-item" data-rec-tab="clientes" onclick="switchRecursosTab('clientes')">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span class="capsule-item-tooltip">Clientes de Recursos</span>
+        </div>
+
+        <div class="capsule-bottom-controls">
+          <a href="https://recursos.pachabol.com" target="_blank" rel="noopener" class="capsule-icon-item" title="Ver Recursos Pachabol Web" style="text-decoration:none;">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+            <span class="capsule-item-tooltip">Ver Recursos Web</span>
+          </a>
+          <a href="{{ route('usuarios') }}" class="capsule-icon-item" title="Gestión de Usuarios" style="text-decoration:none;">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span class="capsule-item-tooltip">Gestión de Usuarios</span>
+          </a>
+          <a href="{{ route('ajustes') }}" class="capsule-icon-item" title="Ajustes Generales" style="text-decoration:none;">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span class="capsule-item-tooltip">Ajustes Generales</span>
+          </a>
+          <a href="{{ route('perfil') }}" class="capsule-icon-item" title="Mi Perfil" style="text-decoration:none;">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>
+            <span class="capsule-item-tooltip">Mi Perfil</span>
+          </a>
+          <div class="capsule-icon-item" onclick="sidebarClickSystem('general')" title="Salir del CMS Recursos">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span class="capsule-item-tooltip">Volver al Ecosistema</span>
+          </div>
+        </div>
+      </div>
     </aside>
   </div>
 
@@ -188,7 +254,7 @@
           landing: ['Landing Page — Analítica y Leads 🌐', 'Embudo de conversión, tráfico orgánico y campañas'],
           pachalab: ['Pachalab CMS & Centro de Control 🧪', 'Gestión integral de equipos, cotizaciones, servicios y contenidos de PachaLab'],
           congress: ['Pachacongress — Gestión de Eventos 🏛️', 'Inscripciones, ponentes internacionales y control de aforo'],
-          recursos: ['Recursos & Datos — Repositorio Central 📁', 'Almacenamiento en nube, datasets y accesos compartidos']
+          recursos: ['Recursos Pachabol CMS 📁', 'Administración de páginas, categorías, productos y recursos digitales']
         };
         if (sys && titles[sys]) {
           var t = document.getElementById('top-greeting-title');
@@ -1905,13 +1971,10 @@
     </div>
 
     <!-- ========================================================
-         VISTA 5: RECURSOS (PÁGINA EN CREACIÓN)
+         VISTA 5: RECURSOS PACHABOL CMS (PÁGINAS, CATEGORÍAS Y PRODUCTOS POR STEPS)
          ======================================================== -->
     <div id="tabview-recursos" class="system-view-tab">
-      @include('dashboard.partials.module-construction', [
-        'title' => 'Recursos & Datos — Página en Creación',
-        'description' => 'El repositorio central de archivos y recursos digitales se encuentra en desarrollo y no posee datos cargados todavía. Solo PachaLab CMS está operativo.'
-      ])
+      @include('dashboard.partials.recursos-cms')
     </div>
   </main>
 </div>
@@ -1987,12 +2050,12 @@
 
       <div class="dropdown-menu-item" data-sys="recursos" onclick="selectDropdownSystem('recursos')">
         <div class="dropdown-item-left">
-          <span class="dropdown-item-ico" style="color:var(--muted);">
+          <span class="dropdown-item-ico">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
           </span>
           <div class="dropdown-item-text">
-            <b>Recursos &amp; Datos</b>
-            <small style="color:#d97706;">Página en creación</small>
+            <b>Recursos Pachabol (CMS)</b>
+            <small style="color:#168d08; font-weight:700;">Operativo · Activo</small>
           </div>
         </div>
         <span class="dropdown-item-check">✓</span>
@@ -2349,6 +2412,8 @@
   </div>
 </div>
 
+@include('dashboard.partials.recursos-modals')
+
 <!-- 5. TOAST NOTIFICACIÓN FLOTANTE -->
 <div id="pachaToast" class="pacha-toast" aria-live="polite">
   <span id="toastIcon">✓</span>
@@ -2360,5 +2425,6 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="{{ asset('js/pacha-swal.js') }}?v={{ filemtime(public_path('js/pacha-swal.js')) }}"></script>
 <script src="{{ asset('js/dashboard.js') }}?v={{ filemtime(public_path('js/dashboard.js')) }}"></script>
+<script src="{{ asset('js/recursos-cms.js') }}?v={{ filemtime(public_path('js/recursos-cms.js')) }}"></script>
 </body>
 </html>

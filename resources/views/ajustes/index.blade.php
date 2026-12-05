@@ -25,8 +25,9 @@
   html.pacha-hydrating-ajustes .settings-card-panel { display: none !important; }
   html[data-init-ajustes-tab="sec-general"].pacha-hydrating-ajustes #sec-general,
   html[data-init-ajustes-tab="sec-security"].pacha-hydrating-ajustes #sec-security,
-  html[data-init-ajustes-tab="sec-api"].pacha-hydrating-ajustes #sec-api,
-  html[data-init-ajustes-tab="sec-notifications"].pacha-hydrating-ajustes #sec-notifications { display: block !important; }
+  html[data-init-ajustes-tab="sec-payments"].pacha-hydrating-ajustes #sec-payments,
+  html[data-init-ajustes-tab="sec-notifications"].pacha-hydrating-ajustes #sec-notifications,
+  html[data-init-ajustes-tab="sec-api"].pacha-hydrating-ajustes #sec-api { display: block !important; }
 </style>
 </head>
 <body>
@@ -49,7 +50,7 @@
           <span class="item-tooltip">Gestión de Usuarios</span>
         </a>
 
-        <!-- AJUSTES ACTIVO EN ESTA PÁGINA (CUADRO BLANCO) -->
+        <!-- AJUSTES ACTIVO EN ESTA PÁGINA -->
         <a href="{{ route('ajustes') }}" class="nav-item-pill active" title="Ajustes Generales">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
           <span class="item-tooltip">Ajustes Generales</span>
@@ -69,11 +70,11 @@
     <header class="view-header-strip">
       <div class="header-titles">
         <h1>Ajustes y Configuración</h1>
-        <p>Configura los parámetros globales, seguridad e integraciones del ecosistema PachaDash</p>
+        <p>Configura parámetros globales, Pasarela de Pagos Libélula y Notificaciones SMTP directamente en base de datos MySQL (sin modificar .env)</p>
       </div>
 
       <div style="display:flex;align-items:center;gap:12px;">
-        <button class="btn-save-all" onclick="saveSettingsToast()">Guardar Ajustes</button>
+        <button type="button" class="btn-save-all" onclick="saveAjustesSettings()">💾 Guardar Ajustes</button>
         <a href="{{ route('login') }}" class="btn-save-all" style="background:#fff;color:var(--navy);border:1px solid #c9dede;text-decoration:none;display:inline-flex;align-items:center;gap:6px;" title="Cerrar Sesión / Salir">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg> Salir
         </a>
@@ -82,156 +83,505 @@
 
     <!-- TABS DE SECCIONES -->
     <nav class="settings-tabs-bar">
-      <button class="setting-tab-btn active" onclick="switchSettingsSection(this, 'sec-general')">General</button>
-      <button class="setting-tab-btn" onclick="switchSettingsSection(this, 'sec-security')">Seguridad & 2FA</button>
-      <button class="setting-tab-btn" onclick="switchSettingsSection(this, 'sec-api')">Integraciones & API</button>
-      <button class="setting-tab-btn" onclick="switchSettingsSection(this, 'sec-notifications')">Notificaciones</button>
+      <button type="button" class="setting-tab-btn active" onclick="switchSettingsSection(this, 'sec-general')">General</button>
+      <button type="button" class="setting-tab-btn" onclick="switchSettingsSection(this, 'sec-security')">Seguridad &amp; 2FA</button>
+      <button type="button" class="setting-tab-btn" onclick="switchSettingsSection(this, 'sec-payments')">💳 Pasarela de Pagos (Libélula)</button>
+      <button type="button" class="setting-tab-btn" onclick="switchSettingsSection(this, 'sec-notifications')">✉️ Notificaciones &amp; Correo</button>
+      <button type="button" class="setting-tab-btn" onclick="switchSettingsSection(this, 'sec-api')">Integraciones &amp; API</button>
     </nav>
 
-    <!-- SECCIÓN GENERAL -->
-    <section class="settings-card-panel active" id="sec-general">
-      <h3 class="setting-section-title">Parámetros del Ecosistema</h3>
-      <div class="setting-section-sub">Información básica y configuración regional</div>
+    <form id="formAjustesGlobales" onsubmit="event.preventDefault(); saveAjustesSettings();">
+      <!-- SECCIÓN GENERAL -->
+      <section class="settings-card-panel active" id="sec-general">
+        <h3 class="setting-section-title">Parámetros del Ecosistema</h3>
+        <div class="setting-section-sub">Información básica y configuración regional almacenada en base de datos</div>
 
-      <div class="setting-form-row">
-        <div class="setting-label-col">
-          <b>Nombre de la Plataforma</b>
-          <small>Identificador del panel de control</small>
-        </div>
-        <div class="setting-input-col">
-          <input type="text" value="PachaDash" />
-        </div>
-      </div>
-
-      <div class="setting-form-row">
-        <div class="setting-label-col">
-          <b>Nombre del Ecosistema</b>
-          <small>Entidad central matriz</small>
-        </div>
-        <div class="setting-input-col">
-          <input type="text" value="Pachabol Ecosistema Integral" />
-        </div>
-      </div>
-
-      <div class="setting-form-row">
-        <div class="setting-label-col">
-          <b>Zona Horaria Regional</b>
-          <small>Horario de servidores y eventos</small>
-        </div>
-        <div class="setting-input-col">
-          <select>
-            <option selected>America/La_Paz (UTC -4:00)</option>
-            <option>America/Santiago (UTC -3:00)</option>
-            <option>America/Bogota (UTC -5:00)</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="setting-form-row">
-        <div class="setting-label-col">
-          <b>Modo Mantenimiento</b>
-          <small>Restringe el acceso solo a Administradores</small>
-        </div>
-        <div class="setting-input-col">
-          <div class="toggle-switch-ui" style="background:#ccdada;" onclick="toggleSettingSwitch(this)">
-            <div class="toggle-thumb-node"></div>
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Nombre de la Plataforma</b>
+            <small>Identificador del panel de control</small>
+          </div>
+          <div class="setting-input-col">
+            <input type="text" id="set_platform_name" value="{{ $settings['platform_name'] ?? 'PachaDash' }}" />
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- SECCIÓN SEGURIDAD -->
-    <section class="settings-card-panel" id="sec-security">
-      <h3 class="setting-section-title">Políticas de Seguridad y Acceso</h3>
-      <div class="setting-section-sub">Protección de credenciales y sesiones</div>
-
-      <div class="setting-form-row">
-        <div class="setting-label-col">
-          <b>Autenticación de Dos Pasos (2FA)</b>
-          <small>Obligatorio para roles Admin e Investigadores</small>
-        </div>
-        <div class="setting-input-col">
-          <div class="toggle-switch-ui" onclick="toggleSettingSwitch(this)">
-            <div class="toggle-thumb-node"></div>
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Nombre del Ecosistema</b>
+            <small>Entidad central matriz</small>
+          </div>
+          <div class="setting-input-col">
+            <input type="text" id="set_ecosystem_name" value="{{ $settings['ecosystem_name'] ?? 'Pachabol Ecosistema Integral' }}" />
           </div>
         </div>
-      </div>
 
-      <div class="setting-form-row">
-        <div class="setting-label-col">
-          <b>Expiración de Sesión Inactiva</b>
-          <small>Cierre automático por seguridad</small>
-        </div>
-        <div class="setting-input-col">
-          <select>
-            <option>15 minutos</option>
-            <option selected>30 minutos</option>
-            <option>1 hora</option>
-            <option>8 horas</option>
-          </select>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECCIÓN API & INTEGRACIONES -->
-    <section class="settings-card-panel" id="sec-api">
-      <h3 class="setting-section-title">Llaves de API e Integraciones</h3>
-      <div class="setting-section-sub">Conexión con Pachalab, Pachacongress y AWS S3</div>
-
-      <div class="setting-form-row">
-        <div class="setting-label-col">
-          <b>Clave de API Pachalab (Sensores)</b>
-          <small>Token de telemetría de laboratorio</small>
-        </div>
-        <div class="setting-input-col">
-          <input type="password" value="pk_live_pachalab_sensor_784129x" />
-        </div>
-      </div>
-
-      <div class="setting-form-row">
-        <div class="setting-label-col">
-          <b>Conector AWS S3 (Recursos)</b>
-          <small>Bucket de almacenamiento en nube (1.4 TB / 2.0 TB)</small>
-        </div>
-        <div class="setting-input-col">
-          <input type="text" value="s3://pachabol-cloud-vault-sa-east-1" />
-        </div>
-      </div>
-    </section>
-
-    <!-- SECCIÓN NOTIFICACIONES -->
-    <section class="settings-card-panel" id="sec-notifications">
-      <h3 class="setting-section-title">Preferencias de Notificaciones</h3>
-      <div class="setting-section-sub">Alertas del sistema y avisos en tiempo real para administradores</div>
-
-      <div class="setting-form-row">
-        <div class="setting-label-col">
-          <b>Alertas de Nuevas Cotizaciones</b>
-          <small>Notificar al equipo cuando un cliente solicite cotización en PachaLab</small>
-        </div>
-        <div class="setting-input-col">
-          <div class="toggle-switch-ui" onclick="toggleSettingSwitch(this)">
-            <div class="toggle-thumb-node"></div>
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Zona Horaria Regional</b>
+            <small>Horario de servidores y transacciones</small>
+          </div>
+          <div class="setting-input-col">
+            <select id="set_timezone">
+              <option value="America/La_Paz" {{ ($settings['timezone'] ?? 'America/La_Paz') === 'America/La_Paz' ? 'selected' : '' }}>America/La_Paz (UTC -4:00)</option>
+              <option value="America/Santiago" {{ ($settings['timezone'] ?? '') === 'America/Santiago' ? 'selected' : '' }}>America/Santiago (UTC -3:00)</option>
+              <option value="America/Bogota" {{ ($settings['timezone'] ?? '') === 'America/Bogota' ? 'selected' : '' }}>America/Bogota (UTC -5:00)</option>
+            </select>
           </div>
         </div>
-      </div>
 
-      <div class="setting-form-row">
-        <div class="setting-label-col">
-          <b>Alertas de Seguridad y Accesos</b>
-          <small>Avisar ante intentos fallidos o cambios de credenciales</small>
-        </div>
-        <div class="setting-input-col">
-          <div class="toggle-switch-ui" onclick="toggleSettingSwitch(this)">
-            <div class="toggle-thumb-node"></div>
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Modo Mantenimiento</b>
+            <small>Restringe el acceso solo a Administradores</small>
+          </div>
+          <div class="setting-input-col">
+            <div class="toggle-switch-ui" id="sw_maintenance_mode" data-checked="{{ !empty($settings['maintenance_mode']) ? '1' : '0' }}" onclick="toggleSettingSwitch(this)">
+              <div class="toggle-thumb-node"></div>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+
+      <!-- SECCIÓN SEGURIDAD -->
+      <section class="settings-card-panel" id="sec-security">
+        <h3 class="setting-section-title">Políticas de Seguridad y Acceso</h3>
+        <div class="setting-section-sub">Protección de credenciales y sesiones</div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Autenticación de Dos Pasos (2FA)</b>
+            <small>Obligatorio para roles Admin e Investigadores</small>
+          </div>
+          <div class="setting-input-col">
+            <div class="toggle-switch-ui" id="sw_require_2fa" data-checked="{{ !empty($settings['require_2fa']) ? '1' : '0' }}" onclick="toggleSettingSwitch(this)">
+              <div class="toggle-thumb-node"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Expiración de Sesión Inactiva</b>
+            <small>Cierre automático por seguridad</small>
+          </div>
+          <div class="setting-input-col">
+            <select id="set_session_timeout_minutes">
+              <option value="15" {{ (int) ($settings['session_timeout_minutes'] ?? 30) === 15 ? 'selected' : '' }}>15 minutos</option>
+              <option value="30" {{ (int) ($settings['session_timeout_minutes'] ?? 30) === 30 ? 'selected' : '' }}>30 minutos</option>
+              <option value="60" {{ (int) ($settings['session_timeout_minutes'] ?? 30) === 60 ? 'selected' : '' }}>1 hora</option>
+              <option value="480" {{ (int) ($settings['session_timeout_minutes'] ?? 30) === 480 ? 'selected' : '' }}>8 horas</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN PASARELA DE PAGOS (LIBÉLULA MANUAL v2.145) -->
+      <section class="settings-card-panel" id="sec-payments">
+        <div class="ajustes-banner-card">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+              <h3 class="setting-section-title" style="margin:0;">Pasarela de Pagos Libélula (Manual v2.145)</h3>
+              <span id="libelulaStatusBadge" class="ajustes-badge-pill {{ !empty($settings['has_libelula_appkey']) ? '' : 'is-warn' }}">
+                {{ !empty($settings['has_libelula_appkey']) ? '✓ AppKey en Base de Datos' : '⚠️ AppKey pendiente' }}
+              </span>
+            </div>
+            <div class="setting-section-sub" style="margin:0;">
+              Canales integrados: QR Simple (BCP/BNB) · Tarjetas Visa/Mastercard (Cybersource ATC) · Botón BCP · Tigo Money · BNBNet · Pago Express. Guardado en MySQL sin .env.
+            </div>
+          </div>
+          <button type="button" class="ajustes-btn-secondary" onclick="testLibelulaConnectionBtn()">
+            ⚡ Probar Conexión Libélula
+          </button>
+        </div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Habilitar Pasarela Libélula</b>
+            <small>Activa el cobro online mediante Libélula en el ecosistema</small>
+          </div>
+          <div class="setting-input-col">
+            <div class="toggle-switch-ui" id="sw_libelula_enabled" data-checked="{{ !empty($settings['libelula_enabled']) ? '1' : '0' }}" onclick="toggleSettingSwitch(this)">
+              <div class="toggle-thumb-node"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Entorno de Libélula</b>
+            <small>Manual v2.145: Pruebas y Producción usan api.libelula.bo cambiando el appkey</small>
+          </div>
+          <div class="setting-input-col">
+            <select id="set_libelula_environment">
+              <option value="sandbox" {{ ($settings['libelula_environment'] ?? 'sandbox') === 'sandbox' ? 'selected' : '' }}>Pruebas / Sandbox (AppKey de pruebas)</option>
+              <option value="production" {{ ($settings['libelula_environment'] ?? '') === 'production' ? 'selected' : '' }}>Producción (AppKey productivo)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>AppKey de Libélula (REQUERIDO) *</b>
+            <small>Identificador primario asignado por Libélula. Se guarda únicamente en BD.</small>
+          </div>
+          <div class="setting-input-col">
+            <div class="smtp-password-wrap">
+              <input type="password" id="set_libelula_appkey" placeholder="{{ !empty($settings['has_libelula_appkey']) ? 'Guardada en BD (' . ($settings['libelula_appkey_masked'] ?? '••••') . ') — deja vacío para mantener' : 'Ej. 588e5e10-d794-4910-91d2-b3952b54df4d' }}" autocomplete="new-password" />
+              <button type="button" class="smtp-eye-btn" onclick="toggleSecretInput(this, 'set_libelula_appkey')" title="Mostrar u ocultar AppKey">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            @if(!empty($settings['has_libelula_appkey']))
+              <span class="setting-secret-hint" id="libelulaAppKeySavedHint">🔒 AppKey configurada en base de datos ({{ $settings['libelula_appkey_masked'] }})</span>
+            @else
+              <span class="setting-secret-hint" id="libelulaAppKeySavedHint" style="display:none;"></span>
+            @endif
+          </div>
+        </div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>URL Base API Libélula</b>
+            <small>Endpoint raíz según manual oficial v2.145</small>
+          </div>
+          <div class="setting-input-col">
+            <input type="url" id="set_libelula_api_url" value="{{ $settings['libelula_api_url'] ?? 'https://api.libelula.bo' }}" placeholder="https://api.libelula.bo" />
+          </div>
+        </div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Moneda de Transacción (ISO 4217)</b>
+            <small>Libélula recomienda usar BOB (Bolivianos – Bs.)</small>
+          </div>
+          <div class="setting-input-col">
+            <select id="set_libelula_moneda">
+              <option value="BOB" {{ ($settings['libelula_moneda'] ?? 'BOB') === 'BOB' ? 'selected' : '' }}>BOB — Bolivianos (Bs.) [Recomendado]</option>
+              <option value="USD" {{ ($settings['libelula_moneda'] ?? '') === 'USD' ? 'selected' : '' }}>USD — Dólares Estadounidenses ($us)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- BLOQUE CARDS: CALLBACK & RETORNO POR SISTEMA -->
+        <div class="ajustes-subblock">
+          <div class="ajustes-subblock-head">
+            <div>
+              <strong style="font-size:14.5px; color:var(--navy);">🌐 Rutas de Callback y Retorno por Sistema</strong>
+              <div style="font-size:11.5px; color:var(--muted);">
+                Cada sistema dentro de PachaDash tiene su propio <code>callback_url</code>, <code>url_retorno</code> y vigencia de deuda. <strong>Recursos Pachabol</strong> viene configurado por defecto.
+              </div>
+            </div>
+            <button type="button" class="ajustes-btn-secondary" onclick="openAddLibelulaSystemModal()">
+              + Agregar Sistema
+            </button>
+          </div>
+
+          <div class="libelula-systems-grid" id="libelulaSystemsCardsGrid">
+            @foreach(($settings['libelula_systems'] ?? []) as $idx => $sys)
+              <article class="libelula-sys-card" data-sys-index="{{ $idx }}">
+                <div class="libelula-sys-card-head">
+                  <div>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                      <strong class="libelula-sys-title">{{ $sys['name'] ?? 'Sistema' }}</strong>
+                      <span class="ajustes-badge-pill">{{ $sys['badge'] ?? 'Sistema Integrado' }}</span>
+                    </div>
+                    <small class="libelula-sys-key">Identificador interno: <code>{{ $sys['key'] ?? 'recursos' }}</code></small>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <label class="libelula-sys-active-pill">
+                      <input type="checkbox" class="libelula-sys-active-chk" {{ !empty($sys['is_active']) ? 'checked' : '' }} onchange="updateLibelulaSystemField({{ $idx }}, 'is_active', this.checked)" />
+                      <span>{{ !empty($sys['is_active']) ? 'Activo' : 'Pausado' }}</span>
+                    </label>
+                    @if(($sys['key'] ?? '') !== 'recursos')
+                      <button type="button" class="btn-action-icon btn-action-delete" onclick="removeLibelulaSystemCard({{ $idx }})" title="Eliminar sistema">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                      </button>
+                    @endif
+                  </div>
+                </div>
+
+                <div class="libelula-sys-card-fields">
+                  <div>
+                    <label>Nombre del Sistema</label>
+                    <input type="text" value="{{ $sys['name'] ?? '' }}" oninput="updateLibelulaSystemField({{ $idx }}, 'name', this.value)" />
+                  </div>
+                  <div>
+                    <label>Vigencia de Deuda (horas)</label>
+                    <input type="number" min="1" max="720" value="{{ $sys['expiration_hours'] ?? 48 }}" oninput="updateLibelulaSystemField({{ $idx }}, 'expiration_hours', Number(this.value))" />
+                  </div>
+                  <div class="libelula-span-2">
+                    <label>Callback URL (<code>callback_url</code>)</label>
+                    <input type="url" value="{{ $sys['callback_url'] ?? '' }}" placeholder="https://dominio.pachabol.com/api/libelula/callback" oninput="updateLibelulaSystemField({{ $idx }}, 'callback_url', this.value)" />
+                  </div>
+                  <div class="libelula-span-2">
+                    <label>URL de Retorno (<code>url_retorno</code>)</label>
+                    <input type="url" value="{{ $sys['url_retorno'] ?? '' }}" placeholder="https://dominio.pachabol.com/mi-perfil" oninput="updateLibelulaSystemField({{ $idx }}, 'url_retorno', this.value)" />
+                  </div>
+                </div>
+              </article>
+            @endforeach
+          </div>
+        </div>
+
+        <!-- SUB-BLOQUE: FACTURACIÓN ELECTRÓNICA SFE -->
+        <div class="ajustes-subblock">
+          <div class="ajustes-subblock-head">
+            <div>
+              <strong style="font-size:14px; color:var(--navy);">🧾 Facturación Electrónica SFE (Manual v2.145)</strong>
+              <div style="font-size:11.5px; color:var(--muted);">Parámetros opcionales enviados a <code>/rest/deuda/registrar</code> para emisión fiscal automática</div>
+            </div>
+            <div class="toggle-switch-ui" id="sw_libelula_emite_factura" data-checked="{{ !empty($settings['libelula_emite_factura']) ? '1' : '0' }}" onclick="toggleSettingSwitch(this)">
+              <div class="toggle-thumb-node"></div>
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Tipo de Factura (<code>tipo_factura</code>)</b>
+              <small>Modalidad aplicada cuando <code>emite_factura</code> está activo</small>
+            </div>
+            <div class="setting-input-col">
+              <select id="set_libelula_tipo_factura">
+                <option value="Servicios" {{ ($settings['libelula_tipo_factura'] ?? 'Servicios') === 'Servicios' ? 'selected' : '' }}>Servicios (0)</option>
+                <option value="Productos" {{ ($settings['libelula_tipo_factura'] ?? '') === 'Productos' ? 'selected' : '' }}>Productos (1)</option>
+                <option value="ServiciosConDescuentosDiscriminados" {{ ($settings['libelula_tipo_factura'] ?? '') === 'ServiciosConDescuentosDiscriminados' ? 'selected' : '' }}>ServiciosConDescuentosDiscriminados (3)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Documento Sector SIN (<code>codigo_documento_sector</code>)</b>
+              <small>Por defecto 1 (COMPRA-VENTA)</small>
+            </div>
+            <div class="setting-input-col">
+              <select id="set_libelula_codigo_documento_sector">
+                <option value="1" {{ ($settings['libelula_codigo_documento_sector'] ?? '1') === '1' ? 'selected' : '' }}>1 — COMPRA-VENTA</option>
+                <option value="2" {{ ($settings['libelula_codigo_documento_sector'] ?? '') === '2' ? 'selected' : '' }}>2 — RECIBO DE ALQUILER</option>
+                <option value="3" {{ ($settings['libelula_codigo_documento_sector'] ?? '') === '3' ? 'selected' : '' }}>3 — COMERCIAL DE EXPORTACIÓN</option>
+                <option value="4" {{ ($settings['libelula_codigo_documento_sector'] ?? '') === '4' ? 'selected' : '' }}>4 — LIBRE CONSIGNACIÓN</option>
+                <option value="5" {{ ($settings['libelula_codigo_documento_sector'] ?? '') === '5' ? 'selected' : '' }}>5 — ZONA FRANCA</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Código Punto de Venta (<code>codigo_punto_venta</code>)</b>
+              <small>Opcional; si queda vacío usa Casa Matriz</small>
+            </div>
+            <div class="setting-input-col">
+              <input type="text" id="set_libelula_codigo_punto_venta" value="{{ $settings['libelula_codigo_punto_venta'] ?? '' }}" placeholder="Opcional (ej. 0 o PV-01)" />
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Actividad Económica / Código Producto SIN</b>
+              <small>Requerido solo para modalidad SFE en cada ítem</small>
+            </div>
+            <div class="setting-input-col" style="display:flex; gap:10px; flex-wrap:wrap;">
+              <input type="text" id="set_libelula_actividad_economica" value="{{ $settings['libelula_actividad_economica'] ?? '' }}" placeholder="Actividad económica (ej. 620100)" style="max-width:215px;" />
+              <input type="text" id="set_libelula_codigo_producto_sin" value="{{ $settings['libelula_codigo_producto_sin'] ?? '' }}" placeholder="Código Producto SIN" style="max-width:215px;" />
+            </div>
+          </div>
+
+          <div class="ajustes-endpoint-chips">
+            <span class="ajustes-endpoint-chip">POST /rest/deuda/registrar</span>
+            <span class="ajustes-endpoint-chip">POST /rest/deuda/consultar_pagos</span>
+            <span class="ajustes-endpoint-chip">POST /rest/deuda/consultar_deudas/por_identificador</span>
+            <span class="ajustes-endpoint-chip">POST /rest/deuda/anular_pagos</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN NOTIFICACIONES & CORREO SMTP EN BASE DE DATOS (SIN .ENV) -->
+      <section class="settings-card-panel" id="sec-notifications">
+        <div class="ajustes-banner-card">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+              <h3 class="setting-section-title" style="margin:0;">Notificaciones &amp; Correo Saliente (SMTP en Base de Datos)</h3>
+              <span class="ajustes-badge-pill">🔒 Persistido en MySQL · Sin modificar .env</span>
+            </div>
+            <div class="setting-section-sub" style="margin:0;">
+              Preferencias de alertas para pagos Libélula, cotizaciones, seguridad y cuenta remitente SMTP oficial.
+            </div>
+          </div>
+          <button type="button" class="ajustes-btn-secondary" onclick="testNotificationMailBtn()">
+            ✉️ Enviar Correo de Prueba
+          </button>
+        </div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Alertas de Pagos Confirmados (Libélula)</b>
+            <small>Notificar al equipo y cliente cuando Libélula confirme un pago exitoso</small>
+          </div>
+          <div class="setting-input-col">
+            <div class="toggle-switch-ui" id="sw_notify_payments" data-checked="{{ !empty($settings['notify_payments']) ? '1' : '0' }}" onclick="toggleSettingSwitch(this)">
+              <div class="toggle-thumb-node"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Alertas de Nuevas Cotizaciones</b>
+            <small>Notificar al equipo cuando un cliente solicite cotización en PachaLab</small>
+          </div>
+          <div class="setting-input-col">
+            <div class="toggle-switch-ui" id="sw_notify_quotes" data-checked="{{ !empty($settings['notify_quotes']) ? '1' : '0' }}" onclick="toggleSettingSwitch(this)">
+              <div class="toggle-thumb-node"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Alertas de Seguridad y Accesos</b>
+            <small>Avisar ante intentos fallidos o cambios de credenciales</small>
+          </div>
+          <div class="setting-input-col">
+            <div class="toggle-switch-ui" id="sw_notify_security" data-checked="{{ !empty($settings['notify_security']) ? '1' : '0' }}" onclick="toggleSettingSwitch(this)">
+              <div class="toggle-thumb-node"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ajustes-subblock">
+          <div class="ajustes-subblock-head">
+            <div>
+              <strong style="font-size:14px; color:var(--navy);">✉️ Servidor SMTP Oficial de Notificaciones (Base de Datos)</strong>
+              <div style="font-size:11.5px; color:var(--muted);">Estas credenciales se guardan únicamente en la tabla `system_settings` de MySQL y se aplican en memoria al enviar correos.</div>
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Correo Remitente Oficial (FROM)</b>
+              <small>Ej. notificaciones@pachabol.com</small>
+            </div>
+            <div class="setting-input-col">
+              <input type="email" id="set_mail_from_address" value="{{ $settings['mail_from_address'] ?? 'notificaciones@pachabol.com' }}" required />
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Nombre del Remitente</b>
+              <small>Nombre visible para los usuarios que reciben correos</small>
+            </div>
+            <div class="setting-input-col">
+              <input type="text" id="set_mail_from_name" value="{{ $settings['mail_from_name'] ?? 'Pachabol - Notificaciones' }}" required />
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Correo Receptor Interno</b>
+              <small>Copia de notificaciones de ventas, pagos y alertas</small>
+            </div>
+            <div class="setting-input-col">
+              <input type="email" id="set_mail_notify_recipient" value="{{ $settings['mail_notify_recipient'] ?? 'notificaciones@pachabol.com' }}" />
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Servidor Saliente SMTP (Host)</b>
+              <small>Servidor de correo cPanel</small>
+            </div>
+            <div class="setting-input-col">
+              <input type="text" id="set_mail_host" value="{{ $settings['mail_host'] ?? 'mail.pachabol.com' }}" required />
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Puerto y Cifrado SMTP</b>
+              <small>SSL 465 recomendado o TLS 587</small>
+            </div>
+            <div class="setting-input-col" style="display:flex; gap:10px; flex-wrap:wrap;">
+              <input type="number" id="set_mail_port" value="{{ $settings['mail_port'] ?? 465 }}" style="max-width:130px;" required />
+              <select id="set_mail_encryption" style="max-width:300px;">
+                <option value="ssl" {{ ($settings['mail_encryption'] ?? 'ssl') === 'ssl' ? 'selected' : '' }}>SSL (Puerto 465)</option>
+                <option value="tls" {{ ($settings['mail_encryption'] ?? '') === 'tls' ? 'selected' : '' }}>TLS / STARTTLS (Puerto 587)</option>
+                <option value="none" {{ ($settings['mail_encryption'] ?? '') === 'none' ? 'selected' : '' }}>Sin cifrado (Puerto 25)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Usuario SMTP</b>
+              <small>Cuenta autenticada en el servidor</small>
+            </div>
+            <div class="setting-input-col">
+              <input type="text" id="set_mail_username" value="{{ $settings['mail_username'] ?? 'notificaciones@pachabol.com' }}" required />
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Contraseña SMTP (Guardada en BD)</b>
+              <small>Nunca se escribe en el archivo .env</small>
+            </div>
+            <div class="setting-input-col">
+              <div class="smtp-password-wrap">
+                <input type="password" id="set_mail_password" placeholder="{{ !empty($settings['has_mail_password']) ? 'Guardada en BD (' . ($settings['mail_password_masked'] ?? '••••') . ') — deja vacío para mantener' : 'Ingresa contraseña de notificaciones@pachabol.com' }}" autocomplete="new-password" />
+                <button type="button" class="smtp-eye-btn" onclick="toggleSecretInput(this, 'set_mail_password')" title="Mostrar u ocultar contraseña">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+              @if(!empty($settings['has_mail_password']))
+                <span class="setting-secret-hint" id="mailPassSavedHint">🔒 Contraseña SMTP guardada en base de datos ({{ $settings['mail_password_masked'] }})</span>
+              @else
+                <span class="setting-secret-hint" id="mailPassSavedHint" style="display:none;"></span>
+              @endif
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN API & INTEGRACIONES -->
+      <section class="settings-card-panel" id="sec-api">
+        <h3 class="setting-section-title">Llaves de API e Integraciones</h3>
+        <div class="setting-section-sub">Conexión interna con Pachalab y almacenamiento en nube (persistido en MySQL)</div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Clave de API Pachalab (Sensores)</b>
+            <small>Token de telemetría de laboratorio</small>
+          </div>
+          <div class="setting-input-col">
+            <div class="smtp-password-wrap">
+              <input type="password" id="set_pachalab_api_key" placeholder="{{ !empty($settings['has_pachalab_api_key']) ? 'Guardada en BD (' . ($settings['pachalab_api_key_masked'] ?? '••••') . ') — deja vacío para mantener' : 'Ingresa clave API opcional' }}" autocomplete="new-password" />
+              <button type="button" class="smtp-eye-btn" onclick="toggleSecretInput(this, 'set_pachalab_api_key')" title="Mostrar u ocultar clave">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Conector AWS S3 (Recursos)</b>
+            <small>Bucket o almacenamiento configurado</small>
+          </div>
+          <div class="setting-input-col">
+            <input type="text" id="set_aws_s3_bucket" value="{{ $settings['aws_s3_bucket'] ?? 's3://pachabol-cloud-vault-sa-east-1' }}" />
+          </div>
+        </div>
+      </section>
+    </form>
   </main>
 </div>
 
 <!-- SweetAlert2 & JavaScript Modular de Ajustes -->
+<script>
+  window.PACHA_LIBELULA_SYSTEMS = @json($settings['libelula_systems'] ?? []);
+</script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="{{ asset('js/pacha-swal.js') }}"></script>
 <script src="{{ asset('js/ajustes.js') }}"></script>

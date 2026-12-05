@@ -44,6 +44,19 @@ return [
             'transaction_mode' => 'DEFERRED',
         ],
 
+        'recursos_db' => [
+            'driver' => env('RECURSOS_DB_CONNECTION', 'sqlite'),
+            'database' => env('RECURSOS_DB_DATABASE', base_path('../Recursos/database/database.sqlite')),
+            'host' => env('RECURSOS_DB_HOST', '127.0.0.1'),
+            'port' => env('RECURSOS_DB_PORT', '3306'),
+            'username' => env('RECURSOS_DB_USERNAME', 'root'),
+            'password' => env('RECURSOS_DB_PASSWORD', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+        ],
+
         'mysql' => [
             'driver' => 'mysql',
             'url' => env('DB_URL'),

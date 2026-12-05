@@ -409,7 +409,7 @@ button, input, select, textarea {
   transition: opacity 0.3s ease;
   padding: 18px;
 }
-.modal-overlay.active, .pacha-modal-backdrop.active {
+.modal-overlay.active, .pacha-modal-backdrop.active, .pacha-modal-backdrop.open {
   opacity: 1;
   pointer-events: auto;
 }
@@ -532,6 +532,10 @@ button, input, select, textarea {
 /* ========================================================
    SWEETALERT2 TEMA CORPORATIVO BLANCO & VERDE PACHADASH
    ======================================================== */
+.swal2-container {
+  z-index: 1000000 !important;
+}
+
 .swal2-container.swal2-backdrop-show {
   background: rgba(3, 32, 36, 0.45) !important;
   backdrop-filter: blur(6px) !important;

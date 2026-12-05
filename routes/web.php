@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Controllers\AjustesController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PachalabCmsController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RecursosCmsController;
+use App\Http\Controllers\RecursosCommerceController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -41,6 +44,48 @@ Route::get('/api/pachalab/cotizaciones', [PachalabCmsController::class, 'getCoti
 Route::post('/api/pachalab/cotizaciones/{id}/estado', [PachalabCmsController::class, 'updateCotizacionEstado'])->name('pachalab.cotizaciones.estado');
 Route::delete('/api/pachalab/cotizaciones/{id}', [PachalabCmsController::class, 'deleteCotizacion'])->name('pachalab.cotizaciones.delete');
 
+// CMS Recursos Pachabol — Edición de página, Categorías y Productos por Steps
+Route::get('/api/recursos/dashboard-stats', [RecursosCmsController::class, 'getDashboardStats'])->name('recursos.dashboard-stats');
+Route::get('/api/recursos/get-content', [RecursosCmsController::class, 'getContent'])->name('recursos.get-content');
+Route::post('/api/recursos/save-page', [RecursosCmsController::class, 'savePage'])->name('recursos.save-page');
+Route::get('/api/recursos/categories', [RecursosCmsController::class, 'getCategories'])->name('recursos.categories.index');
+Route::post('/api/recursos/categories', [RecursosCmsController::class, 'saveCategory'])->name('recursos.categories.save');
+Route::delete('/api/recursos/categories/{id}', [RecursosCmsController::class, 'deleteCategory'])->name('recursos.categories.delete');
+Route::get('/api/recursos/products', [RecursosCmsController::class, 'getProducts'])->name('recursos.products.index');
+Route::post('/api/recursos/products', [RecursosCmsController::class, 'saveProduct'])->name('recursos.products.save');
+Route::post('/api/recursos/products/{id}/toggle-featured', [RecursosCmsController::class, 'toggleFeatured'])->name('recursos.products.toggle-featured');
+Route::post('/api/recursos/products/{id}/duplicate', [RecursosCmsController::class, 'duplicateProduct'])->name('recursos.products.duplicate');
+Route::delete('/api/recursos/products/{id}', [RecursosCmsController::class, 'deleteProduct'])->name('recursos.products.delete');
+Route::post('/api/recursos/upload-image', [RecursosCmsController::class, 'uploadImage'])->name('recursos.upload-image');
+Route::get('/api/recursos/asset-preview/{path}', [RecursosCmsController::class, 'previewAsset'])->where('path', '.*')->name('recursos.asset-preview');
+
+// Marketing Recursos Pachabol — Cupones paginados y Descuentos/Ofertas
+Route::get('/api/recursos/coupons', [RecursosCmsController::class, 'getCoupons'])->name('recursos.coupons.index');
+Route::post('/api/recursos/coupons', [RecursosCmsController::class, 'saveCoupon'])->name('recursos.coupons.save');
+Route::post('/api/recursos/coupons/{id}/toggle', [RecursosCmsController::class, 'toggleCoupon'])->name('recursos.coupons.toggle');
+Route::delete('/api/recursos/coupons/{id}', [RecursosCmsController::class, 'deleteCoupon'])->name('recursos.coupons.delete');
+
+Route::get('/api/recursos/discounts', [RecursosCmsController::class, 'getDiscounts'])->name('recursos.discounts.index');
+Route::post('/api/recursos/discounts', [RecursosCmsController::class, 'saveDiscount'])->name('recursos.discounts.save');
+Route::post('/api/recursos/discounts/{id}/apply', [RecursosCmsController::class, 'applyDiscountToProducts'])->name('recursos.discounts.apply');
+Route::delete('/api/recursos/discounts/{id}', [RecursosCmsController::class, 'deleteDiscount'])->name('recursos.discounts.delete');
+
+// Ventas y Clientes de Recursos Pachabol (leídos desde BD de Recursos)
+Route::get('/api/recursos/sales', [RecursosCommerceController::class, 'getSales'])->name('recursos.sales.index');
+Route::post('/api/recursos/sales/{id}/verify-libelula', [RecursosCommerceController::class, 'verifySaleLibelula'])->name('recursos.sales.verify');
+Route::post('/api/recursos/sales/{id}/resend-email', [RecursosCommerceController::class, 'resendSaleEmail'])->name('recursos.sales.resend_email');
+
+Route::get('/api/recursos/clients', [RecursosCommerceController::class, 'getClients'])->name('recursos.clients.index');
+Route::post('/api/recursos/clients/{id}/reset-password', [RecursosCommerceController::class, 'resetClientPassword'])->name('recursos.clients.reset_password');
+Route::delete('/api/recursos/clients/{id}', [RecursosCommerceController::class, 'deleteClient'])->name('recursos.clients.delete');
+
+// Moderación de Aportes de la Comunidad (Recursos Pachabol)
+Route::get('/api/recursos/community-contributions', [RecursosCommerceController::class, 'getCommunityContributions'])->name('recursos.community.index');
+Route::get('/api/recursos/community-contributions/{id}/download', [RecursosCommerceController::class, 'downloadCommunityContribution'])->name('recursos.community.download');
+Route::post('/api/recursos/community-contributions/{id}/approve', [RecursosCommerceController::class, 'approveCommunityContribution'])->name('recursos.community.approve');
+Route::post('/api/recursos/community-contributions/{id}/reject', [RecursosCommerceController::class, 'rejectCommunityContribution'])->name('recursos.community.reject');
+Route::delete('/api/recursos/community-contributions/{id}', [RecursosCommerceController::class, 'deleteCommunityContribution'])->name('recursos.community.delete');
+
 // Autenticación
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
@@ -67,7 +112,9 @@ Route::delete('/usuarios/{id}', [UserController::class, 'destroy'])->name('usuar
 Route::post('/usuarios/{id}/reset-password', [UserController::class, 'resetPassword'])->name('usuarios.reset_password');
 Route::post('/usuarios/{id}/toggle-2fa', [UserController::class, 'toggle2FA'])->name('usuarios.toggle_2fa');
 
-// Ajustes del Sistema
-Route::get('/ajustes', function () {
-    return view('ajustes.index');
-})->name('ajustes');
+// Ajustes del Sistema (Guardado 100% en Base de Datos, sin modificar .env)
+Route::get('/ajustes', [AjustesController::class, 'index'])->name('ajustes');
+Route::get('/api/ajustes', [AjustesController::class, 'getSettings'])->name('ajustes.get');
+Route::post('/api/ajustes/save', [AjustesController::class, 'saveSettings'])->name('ajustes.save');
+Route::post('/api/ajustes/libelula/test', [AjustesController::class, 'testLibelulaConnection'])->name('ajustes.libelula.test');
+Route::post('/api/ajustes/notifications/test-mail', [AjustesController::class, 'testNotificationMail'])->name('ajustes.notifications.test_mail');
