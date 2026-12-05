@@ -251,10 +251,13 @@ class RecursosCommerceController extends Controller
                 return [
                     'id' => $u->id,
                     'name' => $u->name,
+                    'username' => $u->username ?? '',
                     'email' => $u->email,
                     'phone' => $u->phone ?? '',
                     'company' => $u->company ?? '',
                     'nit' => $u->nit ?? '',
+                    'doc_type' => $u->doc_type ?? '1',
+                    'doc_complement' => $u->doc_complement ?? '',
                     'city' => $u->city ?? '',
                     'created_at' => $u->created_at,
                     'orders_count' => $userOrders->count(),
@@ -277,11 +280,11 @@ class RecursosCommerceController extends Controller
                 $needle = mb_strtolower($q);
                 $hay = mb_strtolower(implode(' ', [
                     $c['name'],
+                    $c['username'],
                     $c['email'],
                     $c['phone'],
                     $c['company'],
                     $c['nit'],
-                    $c['city'],
                 ]));
                 return str_contains($hay, $needle);
             })->values();

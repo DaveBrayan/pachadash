@@ -1254,7 +1254,7 @@
 
     <article class="card-ui-box ux-card" style="margin-bottom:14px; padding:14px 18px;">
       <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-        <input type="search" id="recClientsSearchInput" class="pacha-input" placeholder="🔍 Buscar por nombre, correo, teléfono, empresa, CI/NIT o ciudad..." style="flex:1 1 280px;" oninput="loadRecursosClients(1)" />
+        <input type="search" id="recClientsSearchInput" class="pacha-input" placeholder="🔍 Buscar por nombre, usuario, correo, teléfono, razón social o CI/NIT..." style="flex:1 1 280px;" oninput="loadRecursosClients(1)" />
       </div>
     </article>
 
@@ -1263,10 +1263,10 @@
         <table class="table-styled-lux" style="min-width:980px;">
           <thead>
             <tr>
-              <th>Cliente / Registro</th>
+              <th>Cliente / Usuario</th>
               <th>Correo &amp; Teléfono</th>
-              <th>Empresa &amp; Ciudad</th>
-              <th>CI / NIT</th>
+              <th>Razón Social</th>
+              <th>Documento (CI / NIT)</th>
               <th>Compras &amp; Recursos</th>
               <th style="text-align:right;">Acciones</th>
             </tr>

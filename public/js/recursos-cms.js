@@ -2167,6 +2167,7 @@
               <tr>
                 <td>
                   <strong style="font-size:13px; color:var(--ink);">${escapeRecHtml(c.name)}</strong>
+                  ${c.username ? `<div style="font-size:11.5px; color:#1e40af; font-weight:700;">@${escapeRecHtml(c.username)}</div>` : ''}
                   <div style="font-size:11px; color:var(--muted);">Registro: ${escapeRecHtml(createdStr)}</div>
                 </td>
                 <td>
@@ -2174,10 +2175,9 @@
                   <div style="font-size:11.5px; color:var(--muted);">Tel: ${escapeRecHtml(c.phone || 'Sin registrar')}</div>
                 </td>
                 <td>
-                  <div style="font-size:12.5px; font-weight:600;">${escapeRecHtml(c.company || 'Particular')}</div>
-                  <div style="font-size:11.5px; color:var(--muted);">Ciudad: ${escapeRecHtml(c.city || 'No especificada')}</div>
+                  <div style="font-size:12.5px; font-weight:600;">${escapeRecHtml(c.company || c.name || 'Particular')}</div>
                 </td>
-                <td><span class="rec-cat-theme-pill">${escapeRecHtml(c.nit || 'S/N')}</span></td>
+                <td><span class="rec-cat-theme-pill">${escapeRecHtml(c.nit ? (c.nit + (c.doc_complement ? '-' + c.doc_complement : '')) : 'S/N')}</span></td>
                 <td>
                   <div><strong style="color:#168d08;">${c.paid_orders_count || 0} compra(s)</strong> · Bs. ${Number(c.total_spent_bob || 0).toFixed(2)}</div>
                   ${titlesLine}
@@ -2212,12 +2212,12 @@
       title: `Ficha del Cliente`,
       html: `
         <div class="pacha-swal-body-text" style="text-align:left; font-size:13.5px;">
+          <p><strong>Usuario:</strong> ${escapeRecHtml(c.username ? '@' + c.username : '—')}</p>
           <p><strong>Nombre completo:</strong> ${escapeRecHtml(c.name)}</p>
           <p><strong>Correo electrónico:</strong> ${escapeRecHtml(c.email)}</p>
           <p><strong>Teléfono / WhatsApp:</strong> ${escapeRecHtml(c.phone || 'Sin registrar')}</p>
-          <p><strong>Empresa / Razón Social:</strong> ${escapeRecHtml(c.company || 'Sin registrar')}</p>
-          <p><strong>CI / NIT:</strong> ${escapeRecHtml(c.nit || 'Sin registrar')}</p>
-          <p><strong>Ciudad / País:</strong> ${escapeRecHtml(c.city || 'Sin registrar')}</p>
+          <p><strong>Razón Social:</strong> ${escapeRecHtml(c.company || 'Sin registrar')}</p>
+          <p><strong>CI / NIT:</strong> ${escapeRecHtml(c.nit ? (c.nit + (c.doc_complement ? '-' + c.doc_complement : '')) : 'Sin registrar')}</p>
           <p><strong>Total Compras:</strong> ${c.paid_orders_count || 0} (Bs. ${Number(c.total_spent_bob || 0).toFixed(2)})</p>
           <p style="margin-bottom:5px;"><strong>Recursos comprados:</strong></p>
           <ul style="margin:0; padding-left:18px;">${packs}</ul>
