@@ -10,8 +10,8 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=Manrope:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 
 <!-- CSS Modular y Compartido -->
-<link rel="stylesheet" href="{{ asset('css/pachadash-core.css') }}">
-<link rel="stylesheet" href="{{ asset('css/ajustes.css') }}">
+<link rel="stylesheet" href="{{ asset('css/pachadash-core.css') }}?v={{ @filemtime(public_path('css/pachadash-core.css')) ?: 1 }}">
+<link rel="stylesheet" href="{{ asset('css/ajustes.css') }}?v={{ @filemtime(public_path('css/ajustes.css')) ?: 1 }}">
 <script>
   (function () {
     try {
@@ -634,7 +634,7 @@
   window.PACHA_LIBELULA_SYSTEMS = @json($settings['libelula_systems'] ?? []);
 </script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="{{ asset('js/pacha-swal.js') }}"></script>
-<script src="{{ asset('js/ajustes.js') }}"></script>
+<script src="{{ asset('js/pacha-swal.js') }}?v={{ @filemtime(public_path('js/pacha-swal.js')) ?: 1 }}"></script>
+<script src="{{ asset('js/ajustes.js') }}?v={{ @filemtime(public_path('js/ajustes.js')) ?: 1 }}"></script>
 </body>
 </html>

@@ -124,10 +124,15 @@ class AjustesSettingsTest extends TestCase
         $this->assertSame('https://congresos.pachabol.com/mi-entrada', $congressRoutes['url_retorno']);
         $this->assertSame(24, $congressRoutes['expiration_hours']);
 
-        // Re-guardar con secretos vacíos preserva los ya guardados en BD
+        // Re-guardar con secretos vacíos preserva los ya guardados en BD y normaliza coma decimal
         $payload['libelula_appkey'] = '';
         $payload['mail_password'] = '';
-        $this->postJson('/api/ajustes/save', $payload)->assertStatus(200);
+        $payload['usd_exchange_rate'] = '7,25';
+        $this->postJson('/api/ajustes/save', $payload)
+            ->assertStatus(200)
+            ->assertJsonPath('settings.usd_exchange_rate', 7.25);
+        $this->assertSame('7.25', SystemSetting::getValue('usd_exchange_rate'));
+        $this->actingAs(User::factory()->create())->get('/ajustes')->assertStatus(200)->assertSee('value="7.25"', false);
         $this->assertSame('588e5e10-d794-4910-91d2-b3952b54df4d', SystemSetting::getValue('libelula_appkey'));
         $this->assertSame('secreto-smtp-2026', SystemSetting::getValue('mail_password'));
 

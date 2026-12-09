@@ -37,6 +37,12 @@ class AjustesController extends Controller
     {
         SystemSetting::ensureDefaults();
 
+        if ($request->filled('usd_exchange_rate')) {
+            $request->merge([
+                'usd_exchange_rate' => str_replace(',', '.', trim((string) $request->input('usd_exchange_rate'))),
+            ]);
+        }
+
         $validated = $request->validate([
             'platform_name' => ['required', 'string', 'max:120'],
             'ecosystem_name' => ['required', 'string', 'max:160'],

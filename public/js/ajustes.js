@@ -234,6 +234,9 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function collectAjustesPayload() {
+  const rawRate = String(document.getElementById('set_usd_exchange_rate')?.value ?? '').replace(',', '.').trim();
+  const parsedRate = Number(rawRate);
+
   return {
     platform_name: document.getElementById('set_platform_name')?.value || 'PachaDash',
     ecosystem_name: document.getElementById('set_ecosystem_name')?.value || 'Pachabol Ecosistema Integral',
@@ -242,7 +245,7 @@ function collectAjustesPayload() {
     default_currency: document.getElementById('set_default_currency')?.value || 'BOB',
     currency_bob_enabled: getSwitchState('sw_currency_bob_enabled'),
     currency_usd_enabled: getSwitchState('sw_currency_usd_enabled'),
-    usd_exchange_rate: Number(document.getElementById('set_usd_exchange_rate')?.value || 6.96),
+    usd_exchange_rate: Number.isFinite(parsedRate) && parsedRate > 0 ? parsedRate : 6.96,
 
     require_2fa: getSwitchState('sw_require_2fa'),
     session_timeout_minutes: Number(document.getElementById('set_session_timeout_minutes')?.value || 30),
@@ -279,6 +282,23 @@ function collectAjustesPayload() {
 
 function refreshSecretHints(settings) {
   if (!settings) return;
+
+  const defCurrEl = document.getElementById('set_default_currency');
+  if (defCurrEl && settings.default_currency) {
+    defCurrEl.value = settings.default_currency;
+  }
+  const bobSw = document.getElementById('sw_currency_bob_enabled');
+  if (bobSw && typeof settings.currency_bob_enabled === 'boolean') {
+    applySwitchVisualState(bobSw, settings.currency_bob_enabled);
+  }
+  const usdSw = document.getElementById('sw_currency_usd_enabled');
+  if (usdSw && typeof settings.currency_usd_enabled === 'boolean') {
+    applySwitchVisualState(usdSw, settings.currency_usd_enabled);
+  }
+  const rateEl = document.getElementById('set_usd_exchange_rate');
+  if (rateEl && settings.usd_exchange_rate !== undefined && settings.usd_exchange_rate !== null) {
+    rateEl.value = Number(settings.usd_exchange_rate).toFixed(2);
+  }
 
   const badge = document.getElementById('libelulaStatusBadge');
   const appHint = document.getElementById('libelulaAppKeySavedHint');
