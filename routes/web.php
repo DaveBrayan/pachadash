@@ -117,4 +117,5 @@ Route::get('/ajustes', [AjustesController::class, 'index'])->name('ajustes');
 Route::get('/api/ajustes', [AjustesController::class, 'getSettings'])->name('ajustes.get');
 Route::post('/api/ajustes/save', [AjustesController::class, 'saveSettings'])->name('ajustes.save');
 Route::post('/api/ajustes/libelula/test', [AjustesController::class, 'testLibelulaConnection'])->name('ajustes.libelula.test');
+Route::post('/api/ajustes/paypal/test', [AjustesController::class, 'testPayPalConnection'])->name('ajustes.paypal.test');
 Route::post('/api/ajustes/notifications/test-mail', [AjustesController::class, 'testNotificationMail'])->name('ajustes.notifications.test_mail');

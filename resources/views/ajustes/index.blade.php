@@ -445,6 +445,114 @@
             <span class="ajustes-endpoint-chip">POST /rest/deuda/anular_pagos</span>
           </div>
         </div>
+
+        <!-- SUB-BLOQUE: PAYPAL CHECKOUT (USD) -->
+        <div class="ajustes-subblock" style="margin-top:26px;" id="paypalSettingsBlock">
+          <div class="ajustes-banner-card" style="margin-bottom:16px;">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+                <h3 class="setting-section-title" style="margin:0;">PayPal Checkout (Pagos Internacionales en USD)</h3>
+                <span id="paypalStatusBadge" class="ajustes-badge-pill {{ !empty($settings['paypal_client_id']) && !empty($settings['has_paypal_client_secret']) ? '' : 'is-warn' }}">
+                  {{ !empty($settings['paypal_client_id']) && !empty($settings['has_paypal_client_secret']) ? '✓ Credenciales PayPal en BD' : '⚠️ Credenciales pendientes' }}
+                </span>
+              </div>
+              <div class="setting-section-sub" style="margin:0;">
+                Acepta pagos con saldo PayPal y tarjetas internacionales en USD usando la conversión configurada en General.
+              </div>
+            </div>
+            <button type="button" class="ajustes-btn-secondary" onclick="testPayPalConnectionBtn()">
+              ⚡ Probar Conexión PayPal
+            </button>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Habilitar PayPal Checkout</b>
+              <small>Muestra la opción PayPal en el Paso 3 del Checkout de Recursos</small>
+            </div>
+            <div class="setting-input-col">
+              <div class="toggle-switch-ui" id="sw_paypal_enabled" data-checked="{{ !empty($settings['paypal_enabled']) ? '1' : '0' }}" onclick="toggleSettingSwitch(this)">
+                <div class="toggle-thumb-node"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Entorno PayPal</b>
+              <small>Usa Sandbox para pruebas y Live cuando recibas pagos reales</small>
+            </div>
+            <div class="setting-input-col">
+              <select id="set_paypal_environment">
+                <option value="sandbox" {{ ($settings['paypal_environment'] ?? 'sandbox') === 'sandbox' ? 'selected' : '' }}>Sandbox (Pruebas / developer.paypal.com)</option>
+                <option value="live" {{ ($settings['paypal_environment'] ?? '') === 'live' ? 'selected' : '' }}>Live (Producción Real)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>PayPal Client ID *</b>
+              <small>Identificador público de tu App REST en PayPal Developer</small>
+            </div>
+            <div class="setting-input-col">
+              <input type="text" id="set_paypal_client_id" value="{{ $settings['paypal_client_id'] ?? '' }}" placeholder="Ej. AZDxjDScFpQtjWTOUtWKbyN_bDt4OgqaF4eYXlewfBP4-8aq..." />
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>PayPal Client Secret *</b>
+              <small>Clave secreta de tu App REST (guardada en MySQL sin tocar .env)</small>
+            </div>
+            <div class="setting-input-col">
+              <div class="smtp-password-wrap">
+                <input type="password" id="set_paypal_client_secret" placeholder="{{ !empty($settings['has_paypal_client_secret']) ? 'Guardada en BD (' . ($settings['paypal_client_secret_masked'] ?? '••••') . ') — deja vacío para mantener' : 'Ingresa el Client Secret generado en PayPal Developer' }}" autocomplete="new-password" />
+                <button type="button" class="smtp-eye-btn" onclick="toggleSecretInput(this, 'set_paypal_client_secret')" title="Mostrar u ocultar Client Secret">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+              @if(!empty($settings['has_paypal_client_secret']))
+                <span class="setting-secret-hint" id="paypalSecretSavedHint">🔒 Client Secret guardado en BD ({{ $settings['paypal_client_secret_masked'] }})</span>
+              @else
+                <span class="setting-secret-hint" id="paypalSecretSavedHint" style="display:none;"></span>
+              @endif
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>URL de Webhook para copiar en PayPal</b>
+              <small>Pega esta URL exacta en la sección Webhooks de tu App en PayPal</small>
+            </div>
+            <div class="setting-input-col" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="text" id="set_paypal_webhook_url_readonly" value="https://recursos.pachabol.com/api/paypal/webhook" readonly style="background:#f3f7fa; color:#273b43; font-family:monospace; font-size:12.5px;" />
+              <button type="button" class="ajustes-btn-secondary" onclick="copyPaypalWebhookUrl()" style="white-space:nowrap;">
+                📋 Copiar URL
+              </button>
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>PayPal Webhook ID (Opcional recomendado)</b>
+              <small>ID que PayPal genera al registrar la Webhook URL (ej. 5WH48273...)</small>
+            </div>
+            <div class="setting-input-col">
+              <input type="text" id="set_paypal_webhook_id" value="{{ $settings['paypal_webhook_id'] ?? '' }}" placeholder="Ej. 5WH48273AB123456C" />
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Nombre visible en PayPal</b>
+              <small>Nombre del comercio que verá el cliente en la ventana de PayPal</small>
+            </div>
+            <div class="setting-input-col">
+              <input type="text" id="set_paypal_brand_name" value="{{ $settings['paypal_brand_name'] ?? 'Recursos Pachabol' }}" placeholder="Recursos Pachabol" />
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- SECCIÓN NOTIFICACIONES & CORREO SMTP EN BASE DE DATOS (SIN .ENV) -->

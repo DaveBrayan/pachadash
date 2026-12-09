@@ -67,6 +67,14 @@ class SystemSetting extends Model
                     ],
                 ], JSON_UNESCAPED_UNICODE),
             ],
+            'payments_paypal' => [
+                'paypal_enabled' => '0',
+                'paypal_environment' => 'sandbox',
+                'paypal_client_id' => '',
+                'paypal_client_secret' => '',
+                'paypal_webhook_id' => '',
+                'paypal_brand_name' => 'Recursos Pachabol',
+            ],
             'notifications_mail' => [
                 'notify_quotes' => '1',
                 'notify_payments' => '1',
@@ -88,6 +96,7 @@ class SystemSetting extends Model
         return [
             'pachalab_api_key',
             'libelula_appkey',
+            'paypal_client_secret',
             'mail_password',
         ];
     }

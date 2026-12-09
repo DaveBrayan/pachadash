@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\SystemSetting;
 use App\Services\LibelulaService;
+use App\Services\PayPalService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
@@ -81,6 +82,13 @@ class AjustesController extends Controller
             'libelula_systems.*.url_retorno' => ['nullable', 'url', 'max:500'],
             'libelula_systems.*.expiration_hours' => ['nullable', 'integer', 'min:1', 'max:720'],
             'libelula_systems.*.is_active' => ['nullable', 'boolean'],
+
+            'paypal_enabled' => ['nullable', 'boolean'],
+            'paypal_environment' => ['nullable', 'string', 'in:sandbox,live'],
+            'paypal_client_id' => ['nullable', 'string', 'max:255'],
+            'paypal_client_secret' => ['nullable', 'string', 'max:255'],
+            'paypal_webhook_id' => ['nullable', 'string', 'max:120'],
+            'paypal_brand_name' => ['nullable', 'string', 'max:120'],
 
             'notify_quotes' => ['nullable', 'boolean'],
             'notify_payments' => ['nullable', 'boolean'],
@@ -188,6 +196,15 @@ class AjustesController extends Controller
             'libelula_systems_json' => json_encode($normalizedSystems, JSON_UNESCAPED_UNICODE),
         ], ['libelula_appkey']);
 
+        SystemSetting::setMany('payments_paypal', [
+            'paypal_enabled' => $request->boolean('paypal_enabled') ? '1' : '0',
+            'paypal_environment' => (string) ($validated['paypal_environment'] ?? 'sandbox'),
+            'paypal_client_id' => trim((string) ($validated['paypal_client_id'] ?? '')),
+            'paypal_client_secret' => trim((string) ($validated['paypal_client_secret'] ?? '')),
+            'paypal_webhook_id' => trim((string) ($validated['paypal_webhook_id'] ?? '')),
+            'paypal_brand_name' => trim((string) ($validated['paypal_brand_name'] ?? '')) ?: 'Recursos Pachabol',
+        ], ['paypal_client_secret']);
+
         SystemSetting::setMany('notifications_mail', [
             'notify_quotes' => $request->boolean('notify_quotes') ? '1' : '0',
             'notify_payments' => $request->boolean('notify_payments') ? '1' : '0',
@@ -237,6 +254,40 @@ class AjustesController extends Controller
             'status' => 'error',
             'message' => $result['message'],
             'libelula_response' => $result['data'],
+        ], 422);
+    }
+
+    /**
+     * Prueba la autenticación OAuth2 contra PayPal (/v1/oauth2/token).
+     */
+    public function testPayPalConnection(Request $request, PayPalService $paypal): JsonResponse
+    {
+        SystemSetting::ensureDefaults();
+
+        $env = $request->filled('paypal_environment')
+            ? trim((string) $request->input('paypal_environment'))
+            : null;
+        $clientId = $request->filled('paypal_client_id')
+            ? trim((string) $request->input('paypal_client_id'))
+            : null;
+        $secret = $request->filled('paypal_client_secret')
+            ? trim((string) $request->input('paypal_client_secret'))
+            : null;
+
+        $result = $paypal->testConnection($env, $clientId, $secret);
+
+        if ($result['ok']) {
+            return response()->json([
+                'status' => 'success',
+                'message' => $result['message'],
+                'paypal_response' => $result['data'],
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'error',
+            'message' => $result['message'],
+            'paypal_response' => $result['data'],
         ], 422);
     }
 
@@ -320,6 +371,7 @@ class AjustesController extends Controller
         $flat = SystemSetting::getAllFlat();
 
         $appkeyRaw = (string) ($flat['libelula_appkey'] ?? '');
+        $paypalSecretRaw = (string) ($flat['paypal_client_secret'] ?? '');
         $mailPassRaw = (string) ($flat['mail_password'] ?? '');
         $apiRaw = (string) ($flat['pachalab_api_key'] ?? '');
 
@@ -371,6 +423,14 @@ class AjustesController extends Controller
             'libelula_codigo_producto_sin' => $flat['libelula_codigo_producto_sin'] ?? '',
             'libelula_expiration_hours' => (int) ($flat['libelula_expiration_hours'] ?? 48),
             'libelula_systems' => $systems,
+
+            'paypal_enabled' => ($flat['paypal_enabled'] ?? '0') === '1',
+            'paypal_environment' => $flat['paypal_environment'] ?? 'sandbox',
+            'paypal_client_id' => $flat['paypal_client_id'] ?? '',
+            'has_paypal_client_secret' => trim($paypalSecretRaw) !== '',
+            'paypal_client_secret_masked' => SystemSetting::maskSecret($paypalSecretRaw),
+            'paypal_webhook_id' => $flat['paypal_webhook_id'] ?? '',
+            'paypal_brand_name' => $flat['paypal_brand_name'] ?? 'Recursos Pachabol',
 
             'notify_quotes' => ($flat['notify_quotes'] ?? '1') === '1',
             'notify_payments' => ($flat['notify_payments'] ?? '1') === '1',

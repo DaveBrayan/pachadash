@@ -26,6 +26,11 @@ class AjustesSettingsTest extends TestCase
         $response->assertSee('id="set_usd_exchange_rate"', false);
         $response->assertSee('id="sec-notifications"', false);
         $response->assertSee('id="set_libelula_appkey"', false);
+        $response->assertSee('id="sw_paypal_enabled"', false);
+        $response->assertSee('id="set_paypal_client_id"', false);
+        $response->assertSee('id="set_paypal_client_secret"', false);
+        $response->assertSee('id="set_paypal_webhook_id"', false);
+        $response->assertSee('https://recursos.pachabol.com/api/paypal/webhook');
         $response->assertSee('id="set_mail_password"', false);
         $response->assertSee('id="libelulaSystemsCardsGrid"', false);
         $response->assertSee('Recursos Pachabol');
@@ -96,18 +101,31 @@ class AjustesSettingsTest extends TestCase
             'mail_encryption' => 'ssl',
             'mail_username' => 'notificaciones@pachabol.com',
             'mail_password' => 'secreto-smtp-2026',
+
+            'paypal_enabled' => true,
+            'paypal_environment' => 'sandbox',
+            'paypal_client_id' => 'AZDxjDScFpQtjWTOUtWKbyN',
+            'paypal_client_secret' => 'pp-secret-xyz-2026',
+            'paypal_webhook_id' => '5WH48273AB123456C',
+            'paypal_brand_name' => 'Recursos Pachabol Test',
         ];
 
         $res = $this->postJson('/api/ajustes/save', $payload);
         $res->assertStatus(200)
             ->assertJson(['status' => 'success'])
             ->assertJsonPath('settings.has_libelula_appkey', true)
+            ->assertJsonPath('settings.has_paypal_client_secret', true)
+            ->assertJsonPath('settings.paypal_enabled', true)
             ->assertJsonPath('settings.has_mail_password', true)
             ->assertJsonPath('settings.libelula_enabled', true)
             ->assertJsonPath('settings.default_currency', 'USD')
             ->assertJsonPath('settings.usd_exchange_rate', 7.05);
 
         $this->assertSame('588e5e10-d794-4910-91d2-b3952b54df4d', SystemSetting::getValue('libelula_appkey'));
+        $this->assertSame('1', SystemSetting::getValue('paypal_enabled'));
+        $this->assertSame('AZDxjDScFpQtjWTOUtWKbyN', SystemSetting::getValue('paypal_client_id'));
+        $this->assertSame('pp-secret-xyz-2026', SystemSetting::getValue('paypal_client_secret'));
+        $this->assertSame('5WH48273AB123456C', SystemSetting::getValue('paypal_webhook_id'));
         $this->assertSame('USD', SystemSetting::getValue('default_currency'));
         $this->assertSame('1', SystemSetting::getValue('currency_bob_enabled'));
         $this->assertSame('1', SystemSetting::getValue('currency_usd_enabled'));
@@ -126,6 +144,7 @@ class AjustesSettingsTest extends TestCase
 
         // Re-guardar con secretos vacíos preserva los ya guardados en BD y normaliza coma decimal
         $payload['libelula_appkey'] = '';
+        $payload['paypal_client_secret'] = '';
         $payload['mail_password'] = '';
         $payload['usd_exchange_rate'] = '7,25';
         $this->postJson('/api/ajustes/save', $payload)
@@ -134,6 +153,7 @@ class AjustesSettingsTest extends TestCase
         $this->assertSame('7.25', SystemSetting::getValue('usd_exchange_rate'));
         $this->actingAs(User::factory()->create())->get('/ajustes')->assertStatus(200)->assertSee('value="7.25"', false);
         $this->assertSame('588e5e10-d794-4910-91d2-b3952b54df4d', SystemSetting::getValue('libelula_appkey'));
+        $this->assertSame('pp-secret-xyz-2026', SystemSetting::getValue('paypal_client_secret'));
         $this->assertSame('secreto-smtp-2026', SystemSetting::getValue('mail_password'));
 
         if ($envBefore !== null) {
@@ -156,6 +176,24 @@ class AjustesSettingsTest extends TestCase
         Http::assertSent(function ($request) {
             return $request->url() === 'https://api.libelula.bo/rest/deuda/consultar_pagos'
                 && ($request['appkey'] ?? '') === '588e5e10-d794-4910-91d2-b3952b54df4d';
+        });
+
+        // Probar conexión PayPal OAuth2 usando credenciales en BD
+        Http::fake([
+            'https://api-m.sandbox.paypal.com/v1/oauth2/token' => Http::response([
+                'access_token' => 'A21AAFakeToken',
+                'app_id' => 'APP-80W284485P519543T',
+                'expires_in' => 32400,
+            ], 200),
+        ]);
+
+        $ppTest = $this->postJson('/api/ajustes/paypal/test', []);
+        $ppTest->assertStatus(200)
+            ->assertJson(['status' => 'success']);
+
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://api-m.sandbox.paypal.com/v1/oauth2/token'
+                && $request->hasHeader('Authorization');
         });
     }
 }

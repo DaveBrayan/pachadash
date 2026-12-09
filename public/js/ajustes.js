@@ -266,6 +266,13 @@ function collectAjustesPayload() {
     libelula_actividad_economica: document.getElementById('set_libelula_actividad_economica')?.value || '',
     libelula_codigo_producto_sin: document.getElementById('set_libelula_codigo_producto_sin')?.value || '',
 
+    paypal_enabled: getSwitchState('sw_paypal_enabled'),
+    paypal_environment: document.getElementById('set_paypal_environment')?.value || 'sandbox',
+    paypal_client_id: document.getElementById('set_paypal_client_id')?.value || '',
+    paypal_client_secret: document.getElementById('set_paypal_client_secret')?.value || '',
+    paypal_webhook_id: document.getElementById('set_paypal_webhook_id')?.value || '',
+    paypal_brand_name: document.getElementById('set_paypal_brand_name')?.value || 'Recursos Pachabol',
+
     notify_quotes: getSwitchState('sw_notify_quotes'),
     notify_payments: getSwitchState('sw_notify_payments'),
     notify_security: getSwitchState('sw_notify_security'),
@@ -332,6 +339,26 @@ function refreshSecretHints(settings) {
 
   const apiInp = document.getElementById('set_pachalab_api_key');
   if (apiInp) apiInp.value = '';
+
+  const paypalBadge = document.getElementById('paypalStatusBadge');
+  const paypalHint = document.getElementById('paypalSecretSavedHint');
+  const paypalSecretInp = document.getElementById('set_paypal_client_secret');
+  if (paypalSecretInp) paypalSecretInp.value = '';
+  if (settings.has_paypal_client_secret && settings.paypal_client_id) {
+    if (paypalBadge) {
+      paypalBadge.classList.remove('is-warn');
+      paypalBadge.textContent = '✓ Credenciales PayPal en BD';
+    }
+  }
+  if (settings.has_paypal_client_secret) {
+    if (paypalHint) {
+      paypalHint.style.display = 'inline-flex';
+      paypalHint.textContent = `🔒 Client Secret guardado en BD (${settings.paypal_client_secret_masked})`;
+    }
+    if (paypalSecretInp) {
+      paypalSecretInp.placeholder = `Guardada en BD (${settings.paypal_client_secret_masked}) — deja vacío para mantener`;
+    }
+  }
 
   if (Array.isArray(settings.libelula_systems) && settings.libelula_systems.length) {
     libelulaSystemsState = settings.libelula_systems;
@@ -407,6 +434,53 @@ async function testLibelulaConnectionBtn() {
     }
   } catch (err) {
     window.pachaSwalError('Error de Red', 'No se pudo contactar con el endpoint de prueba de Libélula.');
+  }
+}
+
+window.copyPaypalWebhookUrl = function () {
+  const inp = document.getElementById('set_paypal_webhook_url_readonly');
+  if (!inp) return;
+  const url = inp.value;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url);
+  } else {
+    inp.select();
+    document.execCommand('copy');
+  }
+  if (typeof window.pachaSwalSuccess === 'function') {
+    window.pachaSwalSuccess('URL Copiada', `Se copió ${url} para pegarla en PayPal Developer.`, { timer: 2600, autoClose: true });
+  }
+};
+
+async function testPayPalConnectionBtn() {
+  const payload = {
+    paypal_environment: document.getElementById('set_paypal_environment')?.value || 'sandbox',
+    paypal_client_id: document.getElementById('set_paypal_client_id')?.value || '',
+    paypal_client_secret: document.getElementById('set_paypal_client_secret')?.value || ''
+  };
+
+  if (typeof window.pachaSwalLoading === 'function') {
+    window.pachaSwalLoading('Probando PayPal...', 'Solicitando token OAuth2 (/v1/oauth2/token) con tus credenciales');
+  }
+
+  try {
+    const res = await fetch('/api/ajustes/paypal/test', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': getCsrfToken(),
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok && data.status === 'success') {
+      window.pachaSwalSuccess('¡Conexión Exitosa con PayPal!', data.message);
+    } else {
+      window.pachaSwalError('Respuesta de PayPal', data.message || 'No se pudieron validar las credenciales de PayPal.');
+    }
+  } catch (err) {
+    window.pachaSwalError('Error de Red', 'No se pudo contactar con el endpoint de prueba de PayPal.');
   }
 }
 
