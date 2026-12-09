@@ -42,6 +42,10 @@ class AjustesController extends Controller
             'ecosystem_name' => ['required', 'string', 'max:160'],
             'timezone' => ['required', 'string', 'max:80'],
             'maintenance_mode' => ['nullable', 'boolean'],
+            'default_currency' => ['nullable', 'string', 'in:BOB,USD'],
+            'currency_bob_enabled' => ['nullable', 'boolean'],
+            'currency_usd_enabled' => ['nullable', 'boolean'],
+            'usd_exchange_rate' => ['nullable', 'numeric', 'min:0.1', 'max:999'],
 
             'require_2fa' => ['nullable', 'boolean'],
             'session_timeout_minutes' => ['required', 'integer', 'min:5', 'max:1440'],
@@ -88,11 +92,32 @@ class AjustesController extends Controller
             'mail_from_address.email' => 'El correo remitente de notificaciones debe ser válido.',
         ]);
 
+        $defCurrency = (string) ($validated['default_currency'] ?? SystemSetting::getValue('default_currency', 'BOB'));
+        $bobEnabled = $request->has('currency_bob_enabled') ? $request->boolean('currency_bob_enabled') : true;
+        $usdEnabled = $request->has('currency_usd_enabled') ? $request->boolean('currency_usd_enabled') : true;
+        if (!$bobEnabled && !$usdEnabled) {
+            if ($defCurrency === 'USD') {
+                $usdEnabled = true;
+            } else {
+                $bobEnabled = true;
+            }
+        }
+        if ($defCurrency === 'USD' && !$usdEnabled) {
+            $defCurrency = 'BOB';
+        } elseif ($defCurrency === 'BOB' && !$bobEnabled) {
+            $defCurrency = 'USD';
+        }
+        $exchangeRate = number_format(max(0.1, (float) ($validated['usd_exchange_rate'] ?? SystemSetting::getValue('usd_exchange_rate', '6.96'))), 2, '.', '');
+
         SystemSetting::setMany('general', [
             'platform_name' => $validated['platform_name'],
             'ecosystem_name' => $validated['ecosystem_name'],
             'timezone' => $validated['timezone'],
             'maintenance_mode' => $request->boolean('maintenance_mode') ? '1' : '0',
+            'default_currency' => $defCurrency,
+            'currency_bob_enabled' => $bobEnabled ? '1' : '0',
+            'currency_usd_enabled' => $usdEnabled ? '1' : '0',
+            'usd_exchange_rate' => $exchangeRate,
         ]);
 
         SystemSetting::setMany('security', [
@@ -312,6 +337,10 @@ class AjustesController extends Controller
             'ecosystem_name' => $flat['ecosystem_name'],
             'timezone' => $flat['timezone'],
             'maintenance_mode' => ($flat['maintenance_mode'] ?? '0') === '1',
+            'default_currency' => $flat['default_currency'] ?? 'BOB',
+            'currency_bob_enabled' => ($flat['currency_bob_enabled'] ?? '1') === '1',
+            'currency_usd_enabled' => ($flat['currency_usd_enabled'] ?? '1') === '1',
+            'usd_exchange_rate' => (float) ($flat['usd_exchange_rate'] ?? 6.96),
 
             'require_2fa' => ($flat['require_2fa'] ?? '1') === '1',
             'session_timeout_minutes' => (int) ($flat['session_timeout_minutes'] ?? 30),

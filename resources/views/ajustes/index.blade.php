@@ -141,6 +141,57 @@
             </div>
           </div>
         </div>
+
+        <hr style="border:none; border-top:1px solid #e7eff0; margin:22px 0;" />
+        <h3 class="setting-section-title">Moneda y Tipo de Cambio (Recursos &amp; Checkout)</h3>
+        <div class="setting-section-sub">Define qué monedas están activas en el sitio, cuál inicia por defecto y la tasa de conversión BOB ↔ USD para mostrar precios y cobrar en Checkout</div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Moneda Predeterminada</b>
+            <small>Moneda inicial al cargar Recursos Pachabol</small>
+          </div>
+          <div class="setting-input-col">
+            <select id="set_default_currency">
+              <option value="BOB" {{ ($settings['default_currency'] ?? 'BOB') === 'BOB' ? 'selected' : '' }}>BOB — Bolivianos (Bs.)</option>
+              <option value="USD" {{ ($settings['default_currency'] ?? 'BOB') === 'USD' ? 'selected' : '' }}>USD — Dólares Americanos ($us)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Habilitar Bolivianos (BOB)</b>
+            <small>Permite visualizar precios y pagar por QR Libélula o Tarjeta en Bs.</small>
+          </div>
+          <div class="setting-input-col">
+            <div class="toggle-switch-ui" id="sw_currency_bob_enabled" data-checked="{{ ($settings['currency_bob_enabled'] ?? true) ? '1' : '0' }}" onclick="toggleSettingSwitch(this)">
+              <div class="toggle-thumb-node"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Habilitar Dólares (USD)</b>
+            <small>Permite cambiar a USD en Recursos y cobrar con Tarjeta en dólares</small>
+          </div>
+          <div class="setting-input-col">
+            <div class="toggle-switch-ui" id="sw_currency_usd_enabled" data-checked="{{ ($settings['currency_usd_enabled'] ?? true) ? '1' : '0' }}" onclick="toggleSettingSwitch(this)">
+              <div class="toggle-thumb-node"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-form-row">
+          <div class="setting-label-col">
+            <b>Tipo de Cambio (Bs. por 1 USD)</b>
+            <small>Ejemplo: 6.96 — Los precios en USD y el cobro en Checkout se calculan dividiendo el monto en Bs. entre este valor</small>
+          </div>
+          <div class="setting-input-col">
+            <input type="number" id="set_usd_exchange_rate" step="0.01" min="0.10" max="999" value="{{ number_format((float) ($settings['usd_exchange_rate'] ?? 6.96), 2, '.', '') }}" placeholder="6.96" />
+          </div>
+        </div>
       </section>
 
       <!-- SECCIÓN SEGURIDAD -->

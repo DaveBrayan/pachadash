@@ -239,6 +239,10 @@ function collectAjustesPayload() {
     ecosystem_name: document.getElementById('set_ecosystem_name')?.value || 'Pachabol Ecosistema Integral',
     timezone: document.getElementById('set_timezone')?.value || 'America/La_Paz',
     maintenance_mode: getSwitchState('sw_maintenance_mode'),
+    default_currency: document.getElementById('set_default_currency')?.value || 'BOB',
+    currency_bob_enabled: getSwitchState('sw_currency_bob_enabled'),
+    currency_usd_enabled: getSwitchState('sw_currency_usd_enabled'),
+    usd_exchange_rate: Number(document.getElementById('set_usd_exchange_rate')?.value || 6.96),
 
     require_2fa: getSwitchState('sw_require_2fa'),
     session_timeout_minutes: Number(document.getElementById('set_session_timeout_minutes')?.value || 30),

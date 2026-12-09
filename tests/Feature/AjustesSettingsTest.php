@@ -20,6 +20,10 @@ class AjustesSettingsTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('id="sec-payments"', false);
+        $response->assertSee('id="set_default_currency"', false);
+        $response->assertSee('id="sw_currency_bob_enabled"', false);
+        $response->assertSee('id="sw_currency_usd_enabled"', false);
+        $response->assertSee('id="set_usd_exchange_rate"', false);
         $response->assertSee('id="sec-notifications"', false);
         $response->assertSee('id="set_libelula_appkey"', false);
         $response->assertSee('id="set_mail_password"', false);
@@ -38,6 +42,10 @@ class AjustesSettingsTest extends TestCase
             'platform_name' => 'PachaDash Pro',
             'ecosystem_name' => 'Pachabol Ecosistema Integral',
             'timezone' => 'America/La_Paz',
+            'default_currency' => 'USD',
+            'currency_bob_enabled' => true,
+            'currency_usd_enabled' => true,
+            'usd_exchange_rate' => 7.05,
             'maintenance_mode' => false,
             'require_2fa' => true,
             'session_timeout_minutes' => 60,
@@ -95,9 +103,15 @@ class AjustesSettingsTest extends TestCase
             ->assertJson(['status' => 'success'])
             ->assertJsonPath('settings.has_libelula_appkey', true)
             ->assertJsonPath('settings.has_mail_password', true)
-            ->assertJsonPath('settings.libelula_enabled', true);
+            ->assertJsonPath('settings.libelula_enabled', true)
+            ->assertJsonPath('settings.default_currency', 'USD')
+            ->assertJsonPath('settings.usd_exchange_rate', 7.05);
 
         $this->assertSame('588e5e10-d794-4910-91d2-b3952b54df4d', SystemSetting::getValue('libelula_appkey'));
+        $this->assertSame('USD', SystemSetting::getValue('default_currency'));
+        $this->assertSame('1', SystemSetting::getValue('currency_bob_enabled'));
+        $this->assertSame('1', SystemSetting::getValue('currency_usd_enabled'));
+        $this->assertSame('7.05', SystemSetting::getValue('usd_exchange_rate'));
         $this->assertSame('secreto-smtp-2026', SystemSetting::getValue('mail_password'));
         $this->assertSame('finanzas@pachabol.com', SystemSetting::getValue('mail_notify_recipient'));
 

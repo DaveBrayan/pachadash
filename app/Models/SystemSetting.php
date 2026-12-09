@@ -27,6 +27,10 @@ class SystemSetting extends Model
                 'ecosystem_name' => 'Pachabol Ecosistema Integral',
                 'timezone' => 'America/La_Paz',
                 'maintenance_mode' => '0',
+                'default_currency' => 'BOB',
+                'currency_bob_enabled' => '1',
+                'currency_usd_enabled' => '1',
+                'usd_exchange_rate' => '6.96',
             ],
             'security' => [
                 'require_2fa' => '1',
