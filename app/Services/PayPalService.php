@@ -109,10 +109,41 @@ class PayPalService
             ];
         }
 
+        $errMsg = $json['error_description'] ?? ($json['error'] ?? 'Credenciales PayPal rechazadas.');
+
+        if ($response->status() === 401 || str_contains(strtolower((string) $errMsg), 'authentication failed')) {
+            $altEnv = $env === 'live' ? 'sandbox' : 'live';
+            $altUrl = $this->baseUrl($altEnv) . '/v1/oauth2/token';
+            try {
+                $altResp = Http::timeout(10)
+                    ->withOptions(['verify' => $verifyOption])
+                    ->withBasicAuth($clientId, $secret)
+                    ->asForm()
+                    ->acceptJson()
+                    ->post($altUrl, ['grant_type' => 'client_credentials']);
+                $altJson = $altResp->json();
+                if ($altResp->successful() && !empty($altJson['access_token'])) {
+                    $curLabel = $env === 'live' ? 'Live (Producción)' : 'Sandbox (Pruebas)';
+                    $altLabel = $altEnv === 'live' ? 'Live (Producción)' : 'Sandbox (Pruebas)';
+                    $errMsg = "Tus llaves SÍ son válidas para {$altLabel}, pero tienes seleccionado {$curLabel}. Cambia 'Entorno PayPal' a {$altLabel} y haz clic en Guardar Ajustes.";
+                    return [
+                        'ok' => false,
+                        'status_code' => 422,
+                        'message' => $errMsg,
+                        'data' => $json,
+                    ];
+                }
+            } catch (\Throwable) {
+                // Ignorar error de diagnóstico alternativo
+            }
+            $errMsg = "PayPal rechazó el Client ID o Client Secret en modo " . ($env === 'live' ? 'Live' : 'Sandbox')
+                . " ({$errMsg}). Verifica que hayas pegado AMBOS (Client ID y Client Secret) de la misma App REST de developer.paypal.com y presionado Guardar Ajustes.";
+        }
+
         return [
             'ok' => false,
             'status_code' => $response->status(),
-            'message' => $json['error_description'] ?? ($json['error'] ?? 'Credenciales PayPal rechazadas.'),
+            'message' => $errMsg,
             'data' => $json,
         ];
     }
