@@ -137,10 +137,17 @@
    */
   window.pachaSwalToast = function (icon = 'success', title = 'Operación realizada con éxito') {
     if (typeof Swal === 'undefined') return;
-    
+
+    try {
+      document.body.classList.remove('swal2-shown', 'swal2-height-auto');
+      document.documentElement.classList.remove('swal2-shown', 'swal2-height-auto');
+      document.querySelectorAll('.swal2-container:not(.swal2-top-end)').forEach(el => el.remove());
+    } catch (e) {}
+
     const Toast = Swal.mixin({
       toast: true,
       position: 'top-end',
+      backdrop: false,
       showConfirmButton: false,
       timer: 3600,
       timerProgressBar: true,

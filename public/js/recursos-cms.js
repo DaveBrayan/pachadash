@@ -123,6 +123,9 @@
       const url = new URL(window.location.href);
       url.searchParams.set('sys', 'recursos');
       url.searchParams.set('tab', target);
+      url.searchParams.delete('prod');
+      url.searchParams.delete('step');
+      url.searchParams.delete('drive');
       window.history.replaceState({}, '', url.toString());
     } catch (e) {}
 
@@ -1313,15 +1316,36 @@
     renderRecFoldersList();
   };
 
+  function syncProductEditorUrlParams() {
+    try {
+      const editorPanel = document.getElementById('recursos-panel-producto-editor');
+      if (!editorPanel || !editorPanel.classList.contains('active')) return;
+      const prodId = document.getElementById('recProdId')?.value || '';
+      const url = new URL(window.location.href);
+      url.searchParams.set('sys', 'recursos');
+      url.searchParams.set('tab', 'productos');
+      url.searchParams.set('prod', prodId ? String(prodId) : 'new');
+      url.searchParams.set('step', String(recWizardStep || 1));
+      if (Array.isArray(recDrivePathNames) && recDrivePathNames.length) {
+        url.searchParams.set('drive', recDrivePathNames.join('/'));
+      } else {
+        url.searchParams.delete('drive');
+      }
+      window.history.replaceState({}, '', url.toString());
+    } catch (e) {}
+  }
+
   window.openRecDriveFolder = function (folderName) {
     if (!folderName) return;
     recDrivePathNames.push(folderName);
+    syncProductEditorUrlParams();
     renderRecFoldersList();
   };
 
   window.navigateRecDriveToDepth = function (depth) {
     const d = Math.max(0, Number(depth) || 0);
     recDrivePathNames = recDrivePathNames.slice(0, d);
+    syncProductEditorUrlParams();
     renderRecFoldersList();
   };
 
@@ -1427,9 +1451,7 @@
     const slug = getActiveRecProductSlug();
     if (!slug) return;
 
-    if (typeof window.pachaSwalLoading === 'function') {
-      window.pachaSwalLoading('Renombrando...', `Actualizando "${currentName}" a "${newName}" en Bunny.net`);
-    }
+    notifyRec(`Renombrando "${currentName}"...`, 'info');
 
     try {
       const res = await fetch('/api/recursos/bunny/rename', {
@@ -1448,7 +1470,6 @@
         })
       });
       const data = await res.json();
-      if (typeof Swal !== 'undefined' && Swal.isVisible()) Swal.close();
       if (!res.ok || data.status !== 'success') {
         alertRecError('No se pudo renombrar', data.message || 'Error actualizando el nombre en Bunny.net.');
         return;
@@ -1457,7 +1478,6 @@
       renderRecFoldersList();
       notifyRec(data.message || 'Nombre actualizado.', 'success');
     } catch (e) {
-      if (typeof Swal !== 'undefined' && Swal.isVisible()) Swal.close();
       alertRecError('Error de Red', 'No se pudo conectar para renombrar.');
     }
   };
@@ -2226,6 +2246,7 @@
     } else if (recWizardStep === 6) {
       renderRecWizardSummary();
     }
+    syncProductEditorUrlParams();
   };
 
   window.nextRecWizardStep = function () {
@@ -2243,7 +2264,7 @@
     goToRecWizardStep(recWizardStep - 1);
   };
 
-  window.openModalRecursosProducto = async function (prodId = null) {
+  window.openModalRecursosProducto = async function (prodId = null, initialStep = 1, initialDrivePath = []) {
     if (!recCategoriesCache.length) {
       await loadRecursosCategories();
     }
@@ -2301,22 +2322,10 @@
           { num: '01', icon: 'file-spreadsheet', title: 'Documentación Técnica Completa', items: ['Estructura profesional editable', 'Normativa vigente'] },
           { num: '02', icon: 'clipboard-check', title: 'Matrices y Planillas Excel', items: ['Hojas automatizadas', 'Listas para implementar'] }
         ];
-    recDrivePathNames = [];
+    recDrivePathNames = Array.isArray(initialDrivePath) ? initialDrivePath.filter(Boolean) : [];
     recWizardFolders = (p && Array.isArray(p.folders) && p.folders.length)
       ? p.folders.map(cloneRecFolderNode).filter(Boolean)
       : [];
-
-    renderRecFeaturesList();
-    renderRecGalleryList();
-    renderRecModulesList();
-    renderRecFoldersList();
-    goToRecWizardStep(1);
-    updateRecLivePreview();
-    syncBunnyProductFolders(false);
-
-    if (titleHeader) {
-      titleHeader.textContent = p ? `📦 Gestionar Producto: ${p.title}` : '✨ Crear Nuevo Producto';
-    }
 
     document.querySelectorAll('#sidebar-recursos-cluster .capsule-icon-item[data-rec-tab]').forEach(el => {
       el.classList.toggle('active', el.getAttribute('data-rec-tab') === 'productos');
@@ -2326,6 +2335,20 @@
     });
     const topHdr = document.querySelector('#tabview-recursos .rec-cms-header-card');
     if (topHdr) topHdr.style.display = 'none';
+
+    renderRecFeaturesList();
+    renderRecGalleryList();
+    renderRecModulesList();
+    renderRecFoldersList();
+    goToRecWizardStep(initialStep || 1);
+    updateRecLivePreview();
+    syncBunnyProductFolders(false);
+
+    if (titleHeader) {
+      titleHeader.textContent = p ? `📦 Gestionar Producto: ${p.title}` : '✨ Crear Nuevo Producto';
+    }
+
+    syncProductEditorUrlParams();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -3545,12 +3568,21 @@
     }
   };
 
-  window.addEventListener('DOMContentLoaded', () => {
+  window.addEventListener('DOMContentLoaded', async () => {
     const params = new URLSearchParams(window.location.search);
     const sys = params.get('sys') || localStorage.getItem('pachaActiveSystem') || 'general';
     const tab = params.get('tab') || localStorage.getItem('recursosActiveTab') || 'resumen';
+    const prodParam = params.get('prod');
+    const stepParam = Math.min(6, Math.max(1, Number(params.get('step') || 1) || 1));
+    const driveParam = params.get('drive') || '';
+
     if (sys === 'recursos') {
       switchRecursosTab(tab);
+      if (tab === 'productos' && prodParam) {
+        await loadRecursosProducts();
+        const driveSegments = driveParam ? driveParam.split('/').filter(Boolean) : [];
+        await openModalRecursosProducto(prodParam === 'new' ? null : Number(prodParam), stepParam, driveSegments);
+      }
     }
   });
 })();
