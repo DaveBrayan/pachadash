@@ -23,6 +23,8 @@
   let recWizardModules = [];
   let recWizardFolders = [];
   let recBunnyState = { configured: false, enabled: false, rootPath: '', targetPath: '' };
+  let recDrivePathNames = [];
+  let recDriveViewMode = 'grid';
 
   function csrfToken() {
     const meta = document.querySelector('meta[name="csrf-token"]');
@@ -1245,74 +1247,271 @@
     }
   }
 
-  function renderFolderCardHtml(fol, pathStr, depth = 0) {
-    const safePath = escapeRecHtml(pathStr);
-    const hasBunnyFolder = Boolean(fol.bunny_path);
-    const bunnyTargetEsc = escapeRecHtml(fol.bunny_path || fol.name || '');
-    const indentStyle = depth > 0 ? 'margin-left:18px; border-left:3px solid #cce3df; padding-left:12px;' : '';
-    const subFolders = Array.isArray(fol.folders) ? fol.folders : [];
-    const files = Array.isArray(fol.files) ? fol.files : [];
+  function renderDriveBreadcrumb(pathItems) {
+    const bc = document.getElementById('pachaDriveBreadcrumb');
+    if (!bc) return;
+    const slug = getActiveRecProductSlug() || 'recurso';
+    const isRoot = pathItems.length === 0;
+    let html = '';
+    if (!isRoot) {
+      html += `<button type="button" class="pacha-drive-crumb-btn" onclick="navigateRecDriveToDepth(${pathItems.length - 1})" title="Subir un nivel">← Volver</button>`;
+    }
+    html += `<button type="button" class="pacha-drive-crumb-btn ${isRoot ? 'is-current' : ''}" onclick="navigateRecDriveToDepth(0)">🏠 ${escapeRecHtml(slug)}</button>`;
+    pathItems.forEach((folder, idx) => {
+      const isLast = idx === pathItems.length - 1;
+      html += `<span class="pacha-drive-crumb-sep">›</span>`;
+      html += `<button type="button" class="pacha-drive-crumb-btn ${isLast ? 'is-current' : ''}" onclick="navigateRecDriveToDepth(${idx + 1})">📁 ${escapeRecHtml(folder.name)}</button>`;
+    });
+    bc.innerHTML = html;
+  }
 
-    return `
-      <div class="rec-folder-editor-card" style="${indentStyle}">
-        <div style="display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
-          <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:220px;">
-            <span>${depth === 0 ? '📁' : '📂'}</span>
-            <input type="text" class="pacha-input" value="${escapeRecHtml(fol.name)}" placeholder="Nombre de la carpeta..." oninput="recUpdateFolderNameByPath('${safePath}', this.value)" />
-            ${hasBunnyFolder ? `<span class="tag-badge tag-green" style="font-size:10.5px; white-space:nowrap;">☁️ Bunny</span>` : ''}
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            ${recBunnyState.enabled ? `
-              <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:5px 9px; font-size:11.5px;" onclick="createBunnyFolderPrompt('${bunnyTargetEsc}')">+ Subcarpeta</button>
-              <button type="button" class="btn-pacha-cms btn-pacha-primary" style="padding:5px 9px; font-size:11.5px;" onclick="triggerBunnyFilesUpload('${bunnyTargetEsc}')">📄 Subir Aquí</button>
-              <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:5px 9px; font-size:11.5px;" onclick="triggerBunnyDirectoryUpload('${bunnyTargetEsc}')">🗂️ Subir Carpeta</button>
-            ` : `
-              <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:5px 10px; font-size:11.5px;" onclick="addRecSubfolderByPath('${safePath}')">+ Subcarpeta</button>
-            `}
-            <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:5px 9px; font-size:11.5px;" onclick="addRecFileToFolderByPath('${safePath}')">+ Ref. Manual</button>
-            <button type="button" class="btn-action-icon btn-action-delete" onclick="${hasBunnyFolder ? `deleteBunnyObjectItem('${bunnyTargetEsc}', true, '${escapeRecHtml(fol.name)}')` : `removeRecFolderByPath('${safePath}')`}" title="Eliminar carpeta">${REC_SVG_TRASH}</button>
-          </div>
-        </div>
-        <div style="display:grid; gap:6px; padding-left:18px; margin-top:8px;">
-          ${files.map((file, fileIdx) => {
-            const hasBunnyFile = Boolean(file.bunny_path);
-            const extVal = String(file.ext || 'file').toLowerCase();
-            const isStdExt = ['xlsx', 'docx', 'pdf', 'pptx', 'zip'].includes(extVal);
-            return `
-              <div style="display:grid; grid-template-columns:1.5fr 88px 85px 1.2fr auto auto; gap:6px; align-items:center;">
-                <input type="text" class="pacha-input" style="font-size:12px;" value="${escapeRecHtml(file.name)}" placeholder="NombreArchivo.xlsx" oninput="recUpdateFileFieldByPath('${safePath}', ${fileIdx}, 'name', this.value)" />
-                <select class="pacha-input" style="font-size:12px;" onchange="recUpdateFileFieldByPath('${safePath}', ${fileIdx}, 'ext', this.value)">
-                  <option value="xlsx" ${extVal === 'xlsx' ? 'selected' : ''}>XLSX</option>
-                  <option value="docx" ${extVal === 'docx' ? 'selected' : ''}>DOCX</option>
-                  <option value="pdf" ${extVal === 'pdf' ? 'selected' : ''}>PDF</option>
-                  <option value="pptx" ${extVal === 'pptx' ? 'selected' : ''}>PPTX</option>
-                  <option value="zip" ${extVal === 'zip' ? 'selected' : ''}>ZIP</option>
-                  ${!isStdExt ? `<option value="${escapeRecHtml(extVal)}" selected>${escapeRecHtml(extVal.toUpperCase())}</option>` : ''}
-                </select>
-                <input type="text" class="pacha-input" style="font-size:12px;" value="${escapeRecHtml(file.size || '1.0 MB')}" placeholder="1.0 MB" oninput="recUpdateFileFieldByPath('${safePath}', ${fileIdx}, 'size', this.value)" />
-                <input type="text" class="pacha-input" style="font-size:12px;" value="${escapeRecHtml(file.description || '')}" placeholder="Descripción..." oninput="recUpdateFileFieldByPath('${safePath}', ${fileIdx}, 'description', this.value)" />
-                <span style="font-size:11px; white-space:nowrap;">${hasBunnyFile ? '<span class="tag-badge tag-green">☁️ Real</span>' : '<span class="tag-badge tag-orange">Ref</span>'}</span>
-                <button type="button" class="btn-action-icon btn-action-delete" onclick="${hasBunnyFile ? `deleteBunnyObjectItem('${escapeRecHtml(file.bunny_path)}', false, '${escapeRecHtml(file.name)}')` : `removeRecFileFromFolderByPath('${safePath}', ${fileIdx})`}" title="Quitar archivo">${REC_SVG_CLOSE}</button>
-              </div>
-            `;
-          }).join('')}
-        </div>
-        ${subFolders.length ? `<div style="display:grid; gap:10px; margin-top:10px;">${subFolders.map((sub, sIdx) => renderFolderCardHtml(sub, `${pathStr}.${sIdx}`, depth + 1)).join('')}</div>` : ''}
-      </div>
-    `;
+  function resolveCurrentDriveState() {
+    let folders = recWizardFolders;
+    let files = [];
+    let currentFolder = null;
+    const resolvedPath = [];
+
+    for (let i = 0; i < recDrivePathNames.length; i++) {
+      const name = recDrivePathNames[i];
+      const match = (folders || []).find(f => f.name === name);
+      if (!match) break;
+      resolvedPath.push(match);
+      currentFolder = match;
+      folders = Array.isArray(match.folders) ? match.folders : [];
+      files = Array.isArray(match.files) ? match.files : [];
+    }
+
+    if (resolvedPath.length !== recDrivePathNames.length) {
+      recDrivePathNames = resolvedPath.map(f => f.name);
+    }
+
+    return {
+      folders: Array.isArray(folders) ? folders : [],
+      files: Array.isArray(files) ? files : [],
+      currentFolder,
+      pathItems: resolvedPath
+    };
+  }
+
+  function getCurrentDriveBunnyPath() {
+    const state = resolveCurrentDriveState();
+    if (state.currentFolder && state.currentFolder.bunny_path) {
+      return state.currentFolder.bunny_path;
+    }
+    if (state.pathItems.length) {
+      const slug = getActiveRecProductSlug();
+      const base = recBunnyState.rootPath || ('PachaDash/' + slug);
+      return [base, ...state.pathItems.map(p => p.name)].join('/');
+    }
+    return '';
+  }
+
+  window.setRecDriveViewMode = function (mode) {
+    recDriveViewMode = mode === 'list' ? 'list' : 'grid';
+    document.getElementById('pachaDriveViewGridBtn')?.classList.toggle('active', recDriveViewMode === 'grid');
+    document.getElementById('pachaDriveViewListBtn')?.classList.toggle('active', recDriveViewMode === 'list');
+    renderRecFoldersList();
+  };
+
+  window.openRecDriveFolder = function (folderName) {
+    if (!folderName) return;
+    recDrivePathNames.push(folderName);
+    renderRecFoldersList();
+  };
+
+  window.navigateRecDriveToDepth = function (depth) {
+    const d = Math.max(0, Number(depth) || 0);
+    recDrivePathNames = recDrivePathNames.slice(0, d);
+    renderRecFoldersList();
+  };
+
+  function getDriveFileEmoji(ext) {
+    const e = String(ext || '').toLowerCase();
+    if (e === 'pdf') return '📕';
+    if (['xlsx', 'xls', 'csv'].includes(e)) return '📗';
+    if (['docx', 'doc'].includes(e)) return '📘';
+    if (['pptx', 'ppt'].includes(e)) return '📙';
+    if (['png', 'jpg', 'jpeg', 'webp', 'svg'].includes(e)) return '🖼️';
+    if (['zip', 'rar', '7z'].includes(e)) return '🗜️';
+    return '📄';
   }
 
   function renderRecFoldersList() {
     updateBunnyToolbarStatusUI();
     const box = document.getElementById('recProdFoldersList');
     if (!box) return;
-    if (!recWizardFolders.length) {
-      box.innerHTML = `<div style="padding:18px; border:1px dashed #c8dcda; border-radius:12px; text-align:center; font-size:12.5px; color:var(--muted);">No hay carpetas aún en este producto. Usa <strong>+ Nueva Carpeta en Bunny</strong> o <strong>Subir Carpeta Local</strong> para cargar tu material real.</div>`;
-    } else {
-      box.innerHTML = recWizardFolders.map((fol, fIdx) => renderFolderCardHtml(fol, String(fIdx), 0)).join('');
+
+    const { folders, files, pathItems } = resolveCurrentDriveState();
+    renderDriveBreadcrumb(pathItems);
+
+    if (!folders.length && !files.length) {
+      const bunnyHint = !recBunnyState.enabled
+        ? `<div style="margin-top:8px; font-size:12px; color:#b45309;">⚠️ Activa <strong>Bunny.net</strong> en <em>Ajustes → Integraciones &amp; API</em> para subir archivos reales.</div>`
+        : '';
+      box.innerHTML = `
+        <div class="pacha-drive-empty">
+          <div style="font-size:38px; margin-bottom:8px;">📂</div>
+          <strong style="font-size:14px; color:var(--navy); display:block; margin-bottom:4px;">Esta carpeta está vacía</strong>
+          <div style="font-size:12.5px;">Arrastra archivos o carpetas desde tu computadora aquí, o usa <strong>+ Nueva Carpeta</strong> / <strong>Subir Archivos</strong>.</div>
+          ${bunnyHint}
+        </div>
+      `;
+      updateRecLivePreview();
+      return;
     }
+
+    if (recDriveViewMode === 'list') {
+      const folderRows = folders.map(fol => {
+        const stats = countRecFoldersTreeStats([fol]);
+        const subLabel = `${stats.folders - 1} subcarpeta(s) · ${stats.files} archivo(s)`;
+        const isVirtualRoot = Boolean(fol.bunny_path && recBunnyState.rootPath && fol.bunny_path === recBunnyState.rootPath);
+        const delAttr = fol.bunny_path
+          ? `event.stopPropagation(); deleteBunnyObjectItem('${escapeRecHtml(fol.bunny_path)}', true, '${escapeRecHtml(fol.name)}')`
+          : `event.stopPropagation(); removeManualDriveFolder('${escapeRecHtml(fol.name)}')`;
+        return `
+          <tr class="pacha-drive-list-row-folder" onclick="openRecDriveFolder('${escapeRecHtml(fol.name)}')">
+            <td>
+              <div style="display:flex; align-items:center; gap:9px; font-weight:700;">
+                <span style="font-size:17px;">📁</span>
+                <span>${escapeRecHtml(fol.name)}</span>
+              </div>
+            </td>
+            <td>Carpeta</td>
+            <td style="color:var(--muted);">${escapeRecHtml(subLabel)}</td>
+            <td>${fol.bunny_path ? '<span class="tag-badge tag-green">☁️ Bunny</span>' : '<span class="tag-badge tag-orange">Local</span>'}</td>
+            <td style="text-align:right;">
+              ${isVirtualRoot ? '' : `<button type="button" class="pacha-drive-item-del" onclick="${delAttr}" title="Eliminar carpeta">🗑️</button>`}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const fileRows = files.map((fl, fIdx) => {
+        const ext = String(fl.ext || 'file').toLowerCase();
+        const delAttr = fl.bunny_path
+          ? `deleteBunnyObjectItem('${escapeRecHtml(fl.bunny_path)}', false, '${escapeRecHtml(fl.name)}')`
+          : `removeManualDriveFile(${fIdx})`;
+        return `
+          <tr>
+            <td>
+              <div style="display:flex; align-items:center; gap:9px; font-weight:600;">
+                <span>${getDriveFileEmoji(ext)}</span>
+                <span>${escapeRecHtml(fl.name)}</span>
+              </div>
+            </td>
+            <td><span class="pacha-drive-ext-badge ext-${escapeRecHtml(ext)}">${escapeRecHtml(ext.toUpperCase())}</span></td>
+            <td style="color:var(--muted);">${escapeRecHtml(fl.size || '—')}</td>
+            <td>${fl.bunny_path ? '<span class="tag-badge tag-green">☁️ Bunny</span>' : '<span class="tag-badge tag-orange">Local</span>'}</td>
+            <td style="text-align:right;">
+              <button type="button" class="pacha-drive-item-del" onclick="${delAttr}" title="Eliminar archivo">🗑️</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      box.innerHTML = `
+        <table class="pacha-drive-list-table">
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Tipo</th>
+              <th>Contenido / Tamaño</th>
+              <th>Estado</th>
+              <th style="text-align:right;">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${folderRows}
+            ${fileRows}
+          </tbody>
+        </table>
+      `;
+      updateRecLivePreview();
+      return;
+    }
+
+    // Vista Mosaicos (Grid estilo Google Drive)
+    let html = '';
+    if (folders.length) {
+      html += `<div style="margin-bottom:${files.length ? '18px' : '0'};">
+        <h5 class="pacha-drive-section-label">Carpetas (${folders.length})</h5>
+        <div class="pacha-drive-grid">
+          ${folders.map(fol => {
+            const stats = countRecFoldersTreeStats([fol]);
+            const subCount = Math.max(0, stats.folders - 1);
+            const metaText = [
+              subCount ? `${subCount} carp.` : '',
+              `${stats.files} arch.`
+            ].filter(Boolean).join(' · ');
+            const isVirtualRoot = Boolean(fol.bunny_path && recBunnyState.rootPath && fol.bunny_path === recBunnyState.rootPath);
+            const delAttr = fol.bunny_path
+              ? `event.stopPropagation(); deleteBunnyObjectItem('${escapeRecHtml(fol.bunny_path)}', true, '${escapeRecHtml(fol.name)}')`
+              : `event.stopPropagation(); removeManualDriveFolder('${escapeRecHtml(fol.name)}')`;
+            return `
+              <div class="pacha-drive-folder-card" role="button" tabindex="0" onclick="openRecDriveFolder('${escapeRecHtml(fol.name)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRecDriveFolder('${escapeRecHtml(fol.name)}');}">
+                <span class="pacha-drive-folder-icon">📁</span>
+                <div class="pacha-drive-card-info">
+                  <div class="pacha-drive-card-title" title="${escapeRecHtml(fol.name)}">${escapeRecHtml(fol.name)}</div>
+                  <div class="pacha-drive-card-sub">${escapeRecHtml(metaText)}</div>
+                </div>
+                ${isVirtualRoot ? '' : `<button type="button" class="pacha-drive-item-del" onclick="${delAttr}" title="Eliminar carpeta">🗑️</button>`}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>`;
+    }
+
+    if (files.length) {
+      html += `<div>
+        <h5 class="pacha-drive-section-label">Archivos (${files.length})</h5>
+        <div class="pacha-drive-grid">
+          ${files.map((fl, fIdx) => {
+            const ext = String(fl.ext || 'file').toLowerCase();
+            const delAttr = fl.bunny_path
+              ? `deleteBunnyObjectItem('${escapeRecHtml(fl.bunny_path)}', false, '${escapeRecHtml(fl.name)}')`
+              : `removeManualDriveFile(${fIdx})`;
+            return `
+              <div class="pacha-drive-file-card">
+                <div class="pacha-drive-file-top">
+                  <span style="font-size:20px;">${getDriveFileEmoji(ext)}</span>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <span class="pacha-drive-ext-badge ext-${escapeRecHtml(ext)}">${escapeRecHtml(ext.toUpperCase())}</span>
+                    <button type="button" class="pacha-drive-item-del" onclick="${delAttr}" title="Eliminar archivo">🗑️</button>
+                  </div>
+                </div>
+                <div>
+                  <div class="pacha-drive-card-title" title="${escapeRecHtml(fl.name)}">${escapeRecHtml(fl.name)}</div>
+                  <div class="pacha-drive-card-sub">${escapeRecHtml(fl.size || '—')} ${fl.bunny_path ? '· ☁️ Nube' : ''}</div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>`;
+    }
+
+    box.innerHTML = html;
     updateRecLivePreview();
   }
+
+  window.removeManualDriveFolder = (folderName) => {
+    const state = resolveCurrentDriveState();
+    const list = state.currentFolder ? state.currentFolder.folders : recWizardFolders;
+    const idx = list.findIndex(f => f.name === folderName);
+    if (idx !== -1) {
+      list.splice(idx, 1);
+      renderRecFoldersList();
+    }
+  };
+
+  window.removeManualDriveFile = (fileIdx) => {
+    const state = resolveCurrentDriveState();
+    if (state.currentFolder && Array.isArray(state.currentFolder.files)) {
+      state.currentFolder.files.splice(fileIdx, 1);
+      renderRecFoldersList();
+    }
+  };
 
   window.recUpdateFolderName = (fIdx, val) => { if (recWizardFolders[fIdx]) recWizardFolders[fIdx].name = val; };
   window.recUpdateFolderNameByPath = (pathStr, val) => {
@@ -1423,7 +1622,7 @@
     }
   };
 
-  window.createBunnyFolderPrompt = async function (parentPath = '') {
+  window.createBunnyFolderPrompt = async function (parentPath = null) {
     const slug = getActiveRecProductSlug();
     if (!slug) {
       alertRecError('Falta el Título', 'Escribe primero el título del producto en el Paso 1.');
@@ -1434,9 +1633,13 @@
       return;
     }
 
+    const effectiveParent = (parentPath !== null && parentPath !== undefined)
+      ? parentPath
+      : getCurrentDriveBunnyPath();
+
     const result = await Swal.fire({
-      title: parentPath ? 'Crear Subcarpeta en Bunny.net' : 'Crear Carpeta en Bunny.net',
-      html: `<div class="pacha-swal-body-text">Destino: <code>${escapeRecHtml(parentPath || ('/' + (recBunnyState.rootPath || ('PachaDash/' + slug))))}</code></div>`,
+      title: effectiveParent ? 'Nueva Subcarpeta' : 'Nueva Carpeta en Drive',
+      html: `<div class="pacha-swal-body-text">Se creará dentro de: <code>/${escapeRecHtml(effectiveParent || recBunnyState.rootPath || ('PachaDash/' + slug))}</code></div>`,
       input: 'text',
       inputPlaceholder: 'Ej. 01. Matrices Excel',
       showCancelButton: true,
@@ -1469,7 +1672,7 @@
         body: JSON.stringify({
           product_slug: slug,
           product_id: document.getElementById('recProdId')?.value || null,
-          parent_path: parentPath || '',
+          parent_path: effectiveParent || '',
           folder_name: folderName
         })
       });
@@ -1486,7 +1689,7 @@
     }
   };
 
-  window.triggerBunnyFilesUpload = function (targetPath = '') {
+  window.triggerBunnyFilesUpload = function (targetPath = null) {
     if (!getActiveRecProductSlug()) {
       alertRecError('Falta el Título', 'Escribe primero el título del producto en el Paso 1.');
       return;
@@ -1495,7 +1698,9 @@
       alertRecError('Bunny.net no activo', 'Activa y configura Bunny.net en Ajustes → Integraciones & API primero.');
       return;
     }
-    recBunnyState.targetPath = targetPath || '';
+    recBunnyState.targetPath = (targetPath !== null && targetPath !== undefined)
+      ? targetPath
+      : getCurrentDriveBunnyPath();
     const inp = document.getElementById('recBunnyFilesInput');
     if (inp) {
       inp.value = '';
@@ -1503,7 +1708,7 @@
     }
   };
 
-  window.triggerBunnyDirectoryUpload = function (targetPath = '') {
+  window.triggerBunnyDirectoryUpload = function (targetPath = null) {
     if (!getActiveRecProductSlug()) {
       alertRecError('Falta el Título', 'Escribe primero el título del producto en el Paso 1.');
       return;
@@ -1512,7 +1717,9 @@
       alertRecError('Bunny.net no activo', 'Activa y configura Bunny.net en Ajustes → Integraciones & API primero.');
       return;
     }
-    recBunnyState.targetPath = targetPath || '';
+    recBunnyState.targetPath = (targetPath !== null && targetPath !== undefined)
+      ? targetPath
+      : getCurrentDriveBunnyPath();
     const inp = document.getElementById('recBunnyDirInput');
     if (inp) {
       inp.value = '';
@@ -1520,14 +1727,19 @@
     }
   };
 
-  window.handleBunnyFilesSelected = async function (inputEl, isDirectoryMode) {
+  async function uploadEntriesBatchToBunny(entries, emptyDirs = [], targetPathOverride = null) {
     const slug = getActiveRecProductSlug();
     if (!slug) return;
-    const rawFiles = Array.from((inputEl && inputEl.files) || []).filter(f => {
-      const n = (f.name || '').toLowerCase();
+
+    const validEntries = (entries || []).filter(item => {
+      const n = (item?.file?.name || '').toLowerCase();
       return n && n !== '.ds_store' && n !== 'thumbs.db';
     });
-    if (!rawFiles.length) return;
+    if (!validEntries.length && !emptyDirs.length) return;
+
+    const targetDir = (targetPathOverride !== null && targetPathOverride !== undefined)
+      ? targetPathOverride
+      : (recBunnyState.targetPath || getCurrentDriveBunnyPath());
 
     const progBox = document.getElementById('recBunnyUploadProgress');
     const progLbl = document.getElementById('recBunnyProgressLabel');
@@ -1536,25 +1748,40 @@
 
     if (progBox) progBox.style.display = 'block';
 
+    const prodId = document.getElementById('recProdId')?.value || '';
+    for (const dirRelPath of emptyDirs) {
+      await fetch('/api/recursos/bunny/folder', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-TOKEN': csrfToken(),
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+          product_slug: slug,
+          product_id: prodId || null,
+          parent_path: targetDir || '',
+          folder_name: dirRelPath
+        })
+      }).catch(() => {});
+    }
+
     let uploaded = 0;
     let lastError = '';
-    const prodId = document.getElementById('recProdId')?.value || '';
 
-    for (let i = 0; i < rawFiles.length; i++) {
-      const file = rawFiles[i];
-      const pct = Math.round(((i) / rawFiles.length) * 100);
-      if (progLbl) progLbl.textContent = `Subiendo (${i + 1}/${rawFiles.length}): ${file.name}`;
+    for (let i = 0; i < validEntries.length; i++) {
+      const { file, relativePath } = validEntries[i];
+      const pct = Math.round((i / Math.max(1, validEntries.length)) * 100);
+      if (progLbl) progLbl.textContent = `Subiendo (${i + 1}/${validEntries.length}): ${relativePath || file.name}`;
       if (progPct) progPct.textContent = `${pct}%`;
       if (progBar) progBar.style.width = `${pct}%`;
 
       const fd = new FormData();
       fd.append('product_slug', slug);
       if (prodId) fd.append('product_id', prodId);
-      if (recBunnyState.targetPath) fd.append('target_path', recBunnyState.targetPath);
-      if (isDirectoryMode && file.webkitRelativePath) {
-        fd.append('relative_path', file.webkitRelativePath);
-      }
-      fd.append('skip_tree', i < rawFiles.length - 1 ? '1' : '0');
+      if (targetDir) fd.append('target_path', targetDir);
+      if (relativePath) fd.append('relative_path', relativePath);
+      fd.append('skip_tree', i < validEntries.length - 1 ? '1' : '0');
       fd.append('file', file);
 
       try {
@@ -1580,7 +1807,7 @@
     if (progBar) progBar.style.width = '100%';
     if (progPct) progPct.textContent = '100%';
 
-    if (uploaded > 0) {
+    if (uploaded > 0 || emptyDirs.length > 0) {
       await syncBunnyProductFolders(false);
     }
 
@@ -1589,13 +1816,128 @@
       if (progBar) progBar.style.width = '0%';
     }, 600);
 
-    if (uploaded > 0 && !lastError) {
-      alertRecSuccess('¡Subida Completada!', `Se subieron ${uploaded} archivo(s) a Bunny.net correctamente.`);
+    if ((uploaded > 0 || emptyDirs.length > 0) && !lastError) {
+      notifyRec(
+        uploaded > 0 ? `Se subieron ${uploaded} archivo(s) al Drive.` : 'Carpeta(s) creadas en el Drive.',
+        'success'
+      );
     } else if (uploaded > 0 && lastError) {
-      alertRecError('Subida Parcial', `Se subieron ${uploaded} archivo(s), pero ocurrió un error: ${lastError}`);
-    } else {
-      alertRecError('Error de Subida', lastError || 'No se pudieron subir los archivos a Bunny.net.');
+      alertRecError('Subida Parcial', `Se subieron ${uploaded} archivo(s), con un error: ${lastError}`);
+    } else if (lastError) {
+      alertRecError('Error de Subida', lastError);
     }
+  }
+
+  window.handleBunnyFilesSelected = async function (inputEl, isDirectoryMode) {
+    const files = Array.from((inputEl && inputEl.files) || []);
+    if (!files.length) return;
+    const entries = files.map(file => ({
+      file,
+      relativePath: isDirectoryMode && file.webkitRelativePath ? file.webkitRelativePath : ''
+    }));
+    await uploadEntriesBatchToBunny(entries, [], recBunnyState.targetPath);
+  };
+
+  function readDirectoryEntryAsync(dirEntry, basePath = '') {
+    return new Promise((resolve) => {
+      const reader = dirEntry.createReader();
+      const collectedFiles = [];
+      const collectedEmptyDirs = [];
+      let hadAnyChild = false;
+
+      const readBatch = () => {
+        reader.readEntries(async (batch) => {
+          if (!batch.length) {
+            if (!hadAnyChild && basePath) {
+              collectedEmptyDirs.push(basePath);
+            }
+            resolve({ files: collectedFiles, emptyDirs: collectedEmptyDirs });
+            return;
+          }
+          hadAnyChild = true;
+          for (const entry of batch) {
+            const rel = basePath ? `${basePath}/${entry.name}` : entry.name;
+            if (entry.isDirectory) {
+              const sub = await readDirectoryEntryAsync(entry, rel);
+              collectedFiles.push(...sub.files);
+              collectedEmptyDirs.push(...sub.emptyDirs);
+            } else if (entry.isFile) {
+              await new Promise((resFile) => {
+                entry.file((fileObj) => {
+                  collectedFiles.push({ file: fileObj, relativePath: rel });
+                  resFile();
+                }, () => resFile());
+              });
+            }
+          }
+          readBatch();
+        }, () => resolve({ files: collectedFiles, emptyDirs: collectedEmptyDirs }));
+      };
+
+      readBatch();
+    });
+  }
+
+  window.handlePachaDriveDragOver = function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    document.getElementById('pachaDriveDropzone')?.classList.add('is-dragover');
+  };
+
+  window.handlePachaDriveDragLeave = function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const dz = document.getElementById('pachaDriveDropzone');
+    if (dz && !dz.contains(e.relatedTarget)) {
+      dz.classList.remove('is-dragover');
+    }
+  };
+
+  window.handlePachaDriveDrop = async function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    document.getElementById('pachaDriveDropzone')?.classList.remove('is-dragover');
+
+    if (!getActiveRecProductSlug()) {
+      alertRecError('Falta el Título', 'Escribe primero el título del producto en el Paso 1.');
+      return;
+    }
+    if (!recBunnyState.enabled) {
+      alertRecError('Bunny.net no activo', 'Activa y configura Bunny.net en Ajustes → Integraciones & API primero.');
+      return;
+    }
+
+    const dt = e.dataTransfer;
+    if (!dt) return;
+
+    const entries = [];
+    const emptyDirs = [];
+    const items = Array.from(dt.items || []);
+
+    if (items.length && typeof items[0].webkitGetAsEntry === 'function') {
+      for (const item of items) {
+        const entry = item.webkitGetAsEntry();
+        if (!entry) continue;
+        if (entry.isDirectory) {
+          const sub = await readDirectoryEntryAsync(entry, entry.name);
+          entries.push(...sub.files);
+          emptyDirs.push(...sub.emptyDirs);
+        } else if (entry.isFile) {
+          await new Promise((resFile) => {
+            entry.file((fileObj) => {
+              entries.push({ file: fileObj, relativePath: '' });
+              resFile();
+            }, () => resFile());
+          });
+        }
+      }
+    } else {
+      Array.from(dt.files || []).forEach(fileObj => {
+        entries.push({ file: fileObj, relativePath: '' });
+      });
+    }
+
+    await uploadEntriesBatchToBunny(entries, emptyDirs, getCurrentDriveBunnyPath());
   };
 
   window.deleteBunnyObjectItem = async function (bunnyPath, isDirectory, displayName) {
@@ -1719,7 +2061,7 @@
   }
 
   window.goToRecWizardStep = function (step) {
-    recWizardStep = Math.min(5, Math.max(1, Number(step)));
+    recWizardStep = Math.min(6, Math.max(1, Number(step)));
 
     document.querySelectorAll('#recWizardStepsBar .rec-step-pill').forEach(btn => {
       const s = Number(btn.getAttribute('data-step'));
@@ -1735,10 +2077,12 @@
     const nextBtn = document.getElementById('recWizardNextBtn');
     const submitBtn = document.getElementById('recWizardSubmitBtn');
     if (prevBtn) prevBtn.disabled = recWizardStep === 1;
-    if (nextBtn) nextBtn.style.display = recWizardStep === 5 ? 'none' : 'inline-flex';
-    if (submitBtn) submitBtn.style.display = recWizardStep === 5 ? 'inline-flex' : 'none';
+    if (nextBtn) nextBtn.style.display = recWizardStep === 6 ? 'none' : 'inline-flex';
+    if (submitBtn) submitBtn.style.display = recWizardStep === 6 ? 'inline-flex' : 'none';
 
     if (recWizardStep === 5) {
+      syncBunnyProductFolders(false);
+    } else if (recWizardStep === 6) {
       renderRecWizardSummary();
     }
   };
@@ -1816,21 +2160,15 @@
           { num: '01', icon: 'file-spreadsheet', title: 'Documentación Técnica Completa', items: ['Estructura profesional editable', 'Normativa vigente'] },
           { num: '02', icon: 'clipboard-check', title: 'Matrices y Planillas Excel', items: ['Hojas automatizadas', 'Listas para implementar'] }
         ];
+    recDrivePathNames = [];
     recWizardFolders = (p && Array.isArray(p.folders) && p.folders.length)
       ? p.folders.map(cloneRecFolderNode).filter(Boolean)
-      : [
-          {
-            name: '00. Guía de Inicio y Licencia',
-            folders: [],
-            files: [{ name: 'Leeme_Primero_Guia_Rapida.pdf', ext: 'pdf', size: '1.2 MB', description: 'Guía rápida de implementación.' }]
-          }
-        ];
+      : [];
 
     renderRecFeaturesList();
     renderRecGalleryList();
     renderRecModulesList();
     renderRecFoldersList();
-    switchRecStep4Tab('modulos');
     goToRecWizardStep(1);
     updateRecLivePreview();
     syncBunnyProductFolders(false);

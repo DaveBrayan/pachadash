@@ -4282,6 +4282,300 @@ body {
   border-left-color: #168d08;
 }
 
+/* ========================================================
+   PASO 5: EXPLORADOR ESTILO GOOGLE DRIVE (BUNNY.NET)
+   ======================================================== */
+.pacha-drive-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pacha-drive-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #f4faf9;
+  border: 1px solid #cfe3e1;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.pacha-drive-actions-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pacha-drive-view-toggle {
+  display: inline-flex;
+  background: #ffffff;
+  border: 1px solid #cfe2e4;
+  border-radius: 10px;
+  padding: 2px;
+}
+
+.pacha-drive-view-btn {
+  border: none;
+  background: transparent;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #4b676e;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pacha-drive-view-btn.active {
+  background: #06454a;
+  color: #ffffff;
+}
+
+.pacha-drive-nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: #ffffff;
+  border: 1px solid #e1eff0;
+  border-radius: 12px;
+}
+
+.pacha-drive-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pacha-drive-crumb-btn {
+  border: none;
+  background: #f2f8f8;
+  color: #06454a;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.pacha-drive-crumb-btn:hover {
+  background: #dff0ef;
+}
+
+.pacha-drive-crumb-btn.is-current {
+  background: #06454a;
+  color: #ffffff;
+}
+
+.pacha-drive-crumb-sep {
+  color: #8aa5aa;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pacha-drive-dropzone {
+  min-height: 270px;
+  background: #fbfefe;
+  border: 2px dashed #cfe3e5;
+  border-radius: 16px;
+  padding: 16px;
+  transition: all 0.18s ease;
+}
+
+.pacha-drive-dropzone.is-dragover {
+  background: #ecf9f6;
+  border-color: #0d9488;
+  box-shadow: inset 0 0 0 2px rgba(13, 148, 136, 0.2);
+}
+
+.pacha-drive-section-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #5b787e;
+  margin: 0 0 8px;
+}
+
+.pacha-drive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 12px;
+}
+
+.pacha-drive-folder-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  background: #ffffff;
+  border: 1px solid #d9eaec;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  user-select: none;
+}
+
+.pacha-drive-folder-card:hover {
+  border-color: #0d9488;
+  background: #f3fbfa;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(6, 69, 74, 0.08);
+}
+
+.pacha-drive-folder-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #e9f6f4;
+  color: #0a7c71;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.pacha-drive-card-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.pacha-drive-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #163035;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pacha-drive-card-sub {
+  font-size: 11px;
+  color: #6b858b;
+  margin-top: 2px;
+}
+
+.pacha-drive-file-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: #ffffff;
+  border: 1px solid #d9eaec;
+  border-radius: 12px;
+  transition: all 0.16s ease;
+}
+
+.pacha-drive-file-card:hover {
+  border-color: #9ec8cc;
+  box-shadow: 0 4px 12px rgba(6, 69, 74, 0.06);
+}
+
+.pacha-drive-file-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pacha-drive-ext-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: #e8f1f5;
+  color: #1e4b63;
+}
+
+.pacha-drive-ext-badge.ext-pdf { background: #fdecec; color: #b91c1c; }
+.pacha-drive-ext-badge.ext-xlsx,
+.pacha-drive-ext-badge.ext-xls,
+.pacha-drive-ext-badge.ext-csv { background: #e8f8ed; color: #15803d; }
+.pacha-drive-ext-badge.ext-docx,
+.pacha-drive-ext-badge.ext-doc { background: #e8f0fe; color: #1d4ed8; }
+.pacha-drive-ext-badge.ext-png,
+.pacha-drive-ext-badge.ext-jpg,
+.pacha-drive-ext-badge.ext-jpeg { background: #f3e8ff; color: #7e22ce; }
+.pacha-drive-ext-badge.ext-zip,
+.pacha-drive-ext-badge.ext-rar { background: #fef3c7; color: #b45309; }
+
+.pacha-drive-item-del {
+  border: none;
+  background: #f4f8f8;
+  color: #6b858b;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.pacha-drive-item-del:hover {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.pacha-drive-list-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #dfeeef;
+}
+
+.pacha-drive-list-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #5b787e;
+  background: #f5fbfb;
+  padding: 9px 12px;
+  border-bottom: 1px solid #e1eff0;
+}
+
+.pacha-drive-list-table td {
+  padding: 9px 12px;
+  font-size: 12.5px;
+  color: #163035;
+  border-bottom: 1px solid #eef5f6;
+  vertical-align: middle;
+}
+
+.pacha-drive-list-row-folder {
+  cursor: pointer;
+}
+
+.pacha-drive-list-row-folder:hover {
+  background: #f3fbfa;
+}
+
+.pacha-drive-empty {
+  text-align: center;
+  padding: 46px 20px;
+  color: #5e7a80;
+}
+
 .rec-expand-detail-row {
   background: #f7fbfc;
 }
@@ -4555,8 +4849,14 @@ body {
   padding: 0 !important;
   margin: 0 !important;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
+}
+
+@media (max-width: 1120px) {
+  .rec-editor-steps-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .rec-editor-steps-bar .rec-step-pill {

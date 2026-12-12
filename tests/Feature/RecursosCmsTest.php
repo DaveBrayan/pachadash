@@ -51,7 +51,10 @@ class RecursosCmsTest extends TestCase
         $response->assertSee('id="recProdDiscountPrice"', false);
         $response->assertSee('id="recProdVisDraftBtn"', false);
         $response->assertSee('id="recProdVisPublishedBtn"', false);
-        $response->assertSee('Contenido, Módulos y Carpetas');
+        $response->assertSee('Módulos del Detalle');
+        $response->assertSee('Carpetas y Archivos');
+        $response->assertSee('Resumen y Guardar');
+        $response->assertSee('id="pachaDriveDropzone"', false);
         $response->assertDontSee('id="modalRecursosProducto"', false);
         $response->assertDontSee('id="recProdFeatured"', false);
         $response->assertDontSee('id="recProdTopSeller"', false);
