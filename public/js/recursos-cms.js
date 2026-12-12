@@ -26,6 +26,12 @@
   let recDrivePathNames = [];
   let recDriveViewMode = 'grid';
 
+  const __initialRecUrlParams = new URLSearchParams(window.location.search);
+  const __initialEditorProd = (__initialRecUrlParams.get('sys') === 'recursos' && __initialRecUrlParams.get('tab') === 'productos')
+    ? __initialRecUrlParams.get('prod')
+    : null;
+  let __isHydratingInitialEditor = Boolean(__initialEditorProd);
+
   function csrfToken() {
     const meta = document.querySelector('meta[name="csrf-token"]');
     return meta ? meta.getAttribute('content') : '';
@@ -123,9 +129,11 @@
       const url = new URL(window.location.href);
       url.searchParams.set('sys', 'recursos');
       url.searchParams.set('tab', target);
-      url.searchParams.delete('prod');
-      url.searchParams.delete('step');
-      url.searchParams.delete('drive');
+      if (!__isHydratingInitialEditor) {
+        url.searchParams.delete('prod');
+        url.searchParams.delete('step');
+        url.searchParams.delete('drive');
+      }
       window.history.replaceState({}, '', url.toString());
     } catch (e) {}
 
@@ -3569,20 +3577,24 @@
   };
 
   window.addEventListener('DOMContentLoaded', async () => {
-    const params = new URLSearchParams(window.location.search);
-    const sys = params.get('sys') || localStorage.getItem('pachaActiveSystem') || 'general';
-    const tab = params.get('tab') || localStorage.getItem('recursosActiveTab') || 'resumen';
-    const prodParam = params.get('prod');
-    const stepParam = Math.min(6, Math.max(1, Number(params.get('step') || 1) || 1));
-    const driveParam = params.get('drive') || '';
+    const sys = __initialRecUrlParams.get('sys') || localStorage.getItem('pachaActiveSystem') || 'general';
+    const tab = __initialRecUrlParams.get('tab') || localStorage.getItem('recursosActiveTab') || 'resumen';
+    const prodParam = __initialEditorProd;
+    const stepParam = Math.min(6, Math.max(1, Number(__initialRecUrlParams.get('step') || 1) || 1));
+    const driveParam = __initialRecUrlParams.get('drive') || '';
 
     if (sys === 'recursos') {
-      switchRecursosTab(tab);
       if (tab === 'productos' && prodParam) {
         await loadRecursosProducts();
+        __isHydratingInitialEditor = false;
         const driveSegments = driveParam ? driveParam.split('/').filter(Boolean) : [];
         await openModalRecursosProducto(prodParam === 'new' ? null : Number(prodParam), stepParam, driveSegments);
+      } else {
+        __isHydratingInitialEditor = false;
+        switchRecursosTab(tab);
       }
+    } else {
+      __isHydratingInitialEditor = false;
     }
   });
 })();
