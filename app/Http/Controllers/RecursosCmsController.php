@@ -7,6 +7,7 @@ use App\Models\RecursosContent;
 use App\Models\RecursosCoupon;
 use App\Models\RecursosDiscount;
 use App\Models\RecursosProduct;
+use App\Services\BunnyStorageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -849,6 +850,286 @@ class RecursosCmsController extends Controller
             'status' => 'success',
             'url' => '/uploads/recursos/' . $filename,
         ]);
+    }
+
+    /**
+     * Lista y sincroniza el árbol de carpetas/archivos reales de un producto en Bunny.net.
+     */
+    public function getBunnyProductTree(Request $request, BunnyStorageService $bunny): JsonResponse
+    {
+        $cfg = $bunny->getConfig();
+        $slug = $this->resolveProductSlugFromRequest($request);
+        if ($slug === '') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Define primero el título o slug del producto en el Paso 1.',
+            ], 422);
+        }
+
+        if (!$bunny->isEnabled($cfg)) {
+            return response()->json([
+                'status' => 'success',
+                'configured' => $bunny->isConfigured($cfg),
+                'enabled' => false,
+                'root_path' => $bunny->buildProductRootPath($slug, $cfg),
+                'folders' => [],
+                'message' => $bunny->isConfigured($cfg)
+                    ? 'Bunny.net está deshabilitado en Ajustes → Integraciones & API.'
+                    : 'Configura Bunny.net en Ajustes → Integraciones & API para habilitar la subida de carpetas.',
+            ]);
+        }
+
+        $tree = $bunny->buildTreeForProductSlug($slug, $cfg);
+        if (empty($tree['ok'])) {
+            return response()->json([
+                'status' => 'error',
+                'configured' => true,
+                'enabled' => true,
+                'message' => $tree['message'] ?? 'No se pudo consultar Bunny.net.',
+            ], 422);
+        }
+
+        $this->syncBunnyFoldersToProduct($request->input('product_id'), $slug, $tree['folders'], $tree['stats']);
+
+        return response()->json([
+            'status' => 'success',
+            'configured' => true,
+            'enabled' => true,
+            'root_path' => $tree['root_path'],
+            'folders' => $tree['folders'],
+            'stats' => $tree['stats'],
+        ]);
+    }
+
+    /**
+     * Crea una carpeta o subcarpeta en Bunny.net para un producto.
+     */
+    public function createBunnyFolder(Request $request, BunnyStorageService $bunny): JsonResponse
+    {
+        $cfg = $bunny->getConfig();
+        if (!$bunny->isEnabled($cfg)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Activa y configura Bunny.net en Ajustes → Integraciones & API antes de crear carpetas en la nube.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'product_slug' => ['required', 'string', 'max:180'],
+            'folder_name' => ['required', 'string', 'max:160'],
+            'parent_path' => ['nullable', 'string', 'max:450'],
+            'product_id' => ['nullable', 'integer'],
+        ]);
+
+        $slug = Str::slug((string) $validated['product_slug']);
+        if ($slug === '') {
+            return response()->json(['status' => 'error', 'message' => 'Slug del producto inválido.'], 422);
+        }
+
+        $folderName = $bunny->normalizePath((string) $validated['folder_name']);
+        if ($folderName === '') {
+            return response()->json(['status' => 'error', 'message' => 'Nombre de carpeta inválido.'], 422);
+        }
+
+        $productRoot = $bunny->buildProductRootPath($slug, $cfg);
+        $parent = $bunny->normalizePath((string) ($validated['parent_path'] ?? ''));
+
+        if ($parent !== '' && !str_starts_with($parent . '/', $productRoot . '/')) {
+            $targetPath = $bunny->normalizePath($productRoot . '/' . $parent . '/' . $folderName);
+        } else {
+            $base = $parent !== '' ? $parent : $productRoot;
+            $targetPath = $bunny->normalizePath($base . '/' . $folderName);
+        }
+
+        $res = $bunny->createFolder($targetPath, $cfg);
+        if (empty($res['ok'])) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $res['message'] ?? 'No se pudo crear la carpeta en Bunny.net.',
+            ], 422);
+        }
+
+        $tree = $bunny->buildTreeForProductSlug($slug, $cfg);
+        $folders = $tree['folders'] ?? [];
+        $stats = $tree['stats'] ?? ['folders' => 0, 'files' => 0, 'total_size_label' => '0 KB'];
+        $this->syncBunnyFoldersToProduct($validated['product_id'] ?? null, $slug, $folders, $stats);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Carpeta creada en Bunny.net: ' . $folderName,
+            'path' => $targetPath,
+            'folders' => $folders,
+            'stats' => $stats,
+        ]);
+    }
+
+    /**
+     * Sube un archivo (o archivo dentro de una carpeta local via webkitRelativePath) directo a Bunny.net.
+     */
+    public function uploadBunnyFile(Request $request, BunnyStorageService $bunny): JsonResponse
+    {
+        $cfg = $bunny->getConfig();
+        if (!$bunny->isEnabled($cfg)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Activa y configura Bunny.net en Ajustes → Integraciones & API antes de subir archivos.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'product_slug' => ['required', 'string', 'max:180'],
+            'file' => ['required', 'file', 'max:204800'],
+            'target_path' => ['nullable', 'string', 'max:450'],
+            'relative_path' => ['nullable', 'string', 'max:500'],
+            'product_id' => ['nullable', 'integer'],
+            'skip_tree' => ['nullable', 'boolean'],
+        ], [
+            'file.required' => 'Selecciona un archivo para subir.',
+            'file.max' => 'El archivo supera el límite máximo permitido por solicitud (200 MB).',
+        ]);
+
+        $slug = Str::slug((string) $validated['product_slug']);
+        if ($slug === '') {
+            return response()->json(['status' => 'error', 'message' => 'Slug del producto inválido.'], 422);
+        }
+
+        $uploadedFile = $request->file('file');
+        $originalName = trim((string) $uploadedFile->getClientOriginalName());
+        $productRoot = $bunny->buildProductRootPath($slug, $cfg);
+
+        $targetPath = $bunny->normalizePath((string) ($validated['target_path'] ?? ''));
+        if ($targetPath !== '' && !str_starts_with($targetPath . '/', $productRoot . '/')) {
+            $baseDir = $bunny->normalizePath($productRoot . '/' . $targetPath);
+        } else {
+            $baseDir = $targetPath !== '' ? $targetPath : $productRoot;
+        }
+
+        $relPath = $bunny->normalizePath((string) ($validated['relative_path'] ?? ''));
+        if ($relPath !== '') {
+            $remoteFilePath = $bunny->normalizePath($baseDir . '/' . $relPath);
+        } else {
+            $safeName = $bunny->normalizePath($originalName) ?: ('archivo_' . time());
+            $remoteFilePath = $bunny->normalizePath($baseDir . '/' . basename($safeName));
+        }
+
+        $binary = file_get_contents($uploadedFile->getRealPath());
+        if ($binary === false) {
+            return response()->json(['status' => 'error', 'message' => 'No se pudo leer el archivo temporal subido.'], 422);
+        }
+
+        $mime = (string) ($uploadedFile->getMimeType() ?: 'application/octet-stream');
+        $upRes = $bunny->uploadFile($remoteFilePath, $binary, $mime, $cfg);
+        if (empty($upRes['ok'])) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $upRes['message'] ?? 'Error al subir archivo a Bunny.net.',
+            ], 422);
+        }
+
+        $ext = strtolower((string) pathinfo($remoteFilePath, PATHINFO_EXTENSION)) ?: 'file';
+        $fileRecord = [
+            'id' => 'bn-' . substr(md5($remoteFilePath), 0, 12),
+            'name' => basename($remoteFilePath),
+            'ext' => $ext,
+            'size' => $upRes['size_label'],
+            'size_bytes' => $upRes['size_bytes'],
+            'updated_at' => date('Y-m-d'),
+            'bunny_path' => $remoteFilePath,
+            'description' => 'Archivo técnico almacenado en la nube privada de Recursos Pachabol.',
+        ];
+
+        $folders = null;
+        $stats = null;
+        if (!$request->boolean('skip_tree')) {
+            $tree = $bunny->buildTreeForProductSlug($slug, $cfg);
+            if (!empty($tree['ok'])) {
+                $folders = $tree['folders'];
+                $stats = $tree['stats'];
+                $this->syncBunnyFoldersToProduct($validated['product_id'] ?? null, $slug, $folders, $stats);
+            }
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Archivo subido a Bunny.net: ' . $fileRecord['name'],
+            'file' => $fileRecord,
+            'folders' => $folders,
+            'stats' => $stats,
+        ]);
+    }
+
+    /**
+     * Elimina un archivo o carpeta dentro de la ruta del producto en Bunny.net.
+     */
+    public function deleteBunnyObject(Request $request, BunnyStorageService $bunny): JsonResponse
+    {
+        $cfg = $bunny->getConfig();
+        if (!$bunny->isEnabled($cfg)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Bunny.net no está configurado o habilitado en Ajustes.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'product_slug' => ['required', 'string', 'max:180'],
+            'bunny_path' => ['required', 'string', 'max:500'],
+            'is_directory' => ['nullable', 'boolean'],
+            'product_id' => ['nullable', 'integer'],
+        ]);
+
+        $slug = Str::slug((string) $validated['product_slug']);
+        $productRoot = $bunny->buildProductRootPath($slug, $cfg);
+        $targetPath = $bunny->normalizePath((string) $validated['bunny_path']);
+
+        if ($targetPath === '' || !str_starts_with($targetPath, $productRoot . '/')) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Ruta protegida o fuera del producto actual.',
+            ], 422);
+        }
+
+        $delRes = $bunny->deleteObject($targetPath, $request->boolean('is_directory'), $cfg);
+        if (empty($delRes['ok'])) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $delRes['message'] ?? 'No se pudo eliminar en Bunny.net.',
+            ], 422);
+        }
+
+        $tree = $bunny->buildTreeForProductSlug($slug, $cfg);
+        $folders = $tree['folders'] ?? [];
+        $stats = $tree['stats'] ?? ['folders' => 0, 'files' => 0, 'total_size_label' => '0 KB'];
+        $this->syncBunnyFoldersToProduct($validated['product_id'] ?? null, $slug, $folders, $stats);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Elemento eliminado de Bunny.net y actualizado en el producto.',
+            'folders' => $folders,
+            'stats' => $stats,
+        ]);
+    }
+
+    protected function resolveProductSlugFromRequest(Request $request): string
+    {
+        $raw = trim((string) $request->input('product_slug', ''));
+        if ($raw === '' && $request->filled('product_id')) {
+            $prod = RecursosProduct::find((int) $request->input('product_id'));
+            if ($prod) {
+                $raw = (string) $prod->slug;
+            }
+        }
+        return Str::slug($raw);
+    }
+
+    protected function syncBunnyFoldersToProduct($productId, string $slug, array $folders, array $stats = []): void
+    {
+        $product = $productId ? RecursosProduct::find((int) $productId) : RecursosProduct::where('slug', $slug)->first();
+        if (!$product) {
+            return;
+        }
+        $product->folders = $folders;
+        $product->save();
     }
 
     /**

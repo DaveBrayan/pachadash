@@ -339,14 +339,53 @@
           </div>
 
           <div id="recStep4CarpetasPane" class="rec-step4-pane">
+            <div class="rec-bunny-cloud-toolbar" style="background:#f4faf9; border:1px solid #cce3df; border-radius:14px; padding:14px 16px; margin-bottom:14px;">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
+                <div>
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <strong style="font-size:13.5px; color:var(--navy);">🐰 Nube Privada Bunny.net (Carpetas y Archivos Reales)</strong>
+                    <span id="recBunnyConfigBadge" class="tag-badge tag-green" style="font-size:11px;">Verificando...</span>
+                  </div>
+                  <div id="recBunnyRouteHint" style="font-size:12px; color:var(--ink-secondary); margin-top:4px; font-family:monospace;">
+                    Ruta destino: /PachaDash/nuevo-recurso/
+                  </div>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:6px 11px; font-size:12px;" onclick="syncBunnyProductFolders(true)">
+                    🔄 Sincronizar
+                  </button>
+                  <button type="button" class="btn-pacha-cms btn-pacha-primary" style="padding:6px 12px; font-size:12px;" onclick="createBunnyFolderPrompt('')">
+                    📁 + Nueva Carpeta en Bunny
+                  </button>
+                  <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:6px 12px; font-size:12px;" onclick="triggerBunnyFilesUpload('')">
+                    📄 Subir Archivos
+                  </button>
+                  <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:6px 12px; font-size:12px;" onclick="triggerBunnyDirectoryUpload('')">
+                    🗂️ Subir Carpeta Local
+                  </button>
+                </div>
+              </div>
+              <div id="recBunnyUploadProgress" style="display:none; margin-top:12px; background:#ffffff; border:1px solid #d5e6e4; border-radius:10px; padding:10px 12px;">
+                <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; color:var(--navy); margin-bottom:6px;">
+                  <span id="recBunnyProgressLabel">Subiendo archivos...</span>
+                  <span id="recBunnyProgressPct">0%</span>
+                </div>
+                <div style="height:8px; background:#e5efee; border-radius:999px; overflow:hidden;">
+                  <div id="recBunnyProgressBar" style="height:100%; width:0%; background:#0a7c71; transition:width .2s ease;"></div>
+                </div>
+              </div>
+              <input type="file" id="recBunnyFilesInput" multiple style="display:none;" onchange="handleBunnyFilesSelected(this, false)" />
+              <input type="file" id="recBunnyDirInput" webkitdirectory directory multiple style="display:none;" onchange="handleBunnyFilesSelected(this, true)" />
+            </div>
+
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-              <span style="font-size:12.5px; color:var(--ink-secondary);">Organiza las carpetas y archivos editables que el comprador navegará al hacer clic en <strong>Revisar</strong>.</span>
+              <span style="font-size:12px; color:var(--ink-secondary);">Vista previa del árbol que verá el comprador en <strong>Recursos Pachabol → Mi Perfil → Revisar</strong> (nunca se muestran enlaces de Bunny.net).</span>
               <div style="display:flex; gap:8px;">
-                <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:6px 12px; font-size:12px;" onclick="autoGenerateRecFoldersFromModules()">
-                  ⚡ Autogenerar desde Módulos
+                <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:5px 10px; font-size:11.5px;" onclick="autoGenerateRecFoldersFromModules()">
+                  ⚡ Autogenerar Estructura desde Módulos
                 </button>
-                <button type="button" class="btn-pacha-cms btn-pacha-primary" style="padding:6px 12px; font-size:12px;" onclick="addRecFolderItem()">
-                  + Nueva Carpeta
+                <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:5px 10px; font-size:11.5px;" onclick="addRecFolderItem()">
+                  + Carpeta Manual
                 </button>
               </div>
             </div>
@@ -970,14 +1009,53 @@
           </div>
 
           <div id="recStep4CarpetasPane" class="rec-step4-pane">
+            <div class="rec-bunny-cloud-toolbar" style="background:#f4faf9; border:1px solid #cce3df; border-radius:14px; padding:14px 16px; margin-bottom:14px;">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
+                <div>
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <strong style="font-size:13.5px; color:var(--navy);">🐰 Nube Privada Bunny.net (Carpetas y Archivos Reales)</strong>
+                    <span id="recBunnyConfigBadge" class="tag-badge tag-green" style="font-size:11px;">Verificando...</span>
+                  </div>
+                  <div id="recBunnyRouteHint" style="font-size:12px; color:var(--ink-secondary); margin-top:4px; font-family:monospace;">
+                    Ruta destino: /PachaDash/nuevo-recurso/
+                  </div>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:6px 11px; font-size:12px;" onclick="syncBunnyProductFolders(true)">
+                    🔄 Sincronizar
+                  </button>
+                  <button type="button" class="btn-pacha-cms btn-pacha-primary" style="padding:6px 12px; font-size:12px;" onclick="createBunnyFolderPrompt('')">
+                    📁 + Nueva Carpeta en Bunny
+                  </button>
+                  <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:6px 12px; font-size:12px;" onclick="triggerBunnyFilesUpload('')">
+                    📄 Subir Archivos
+                  </button>
+                  <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:6px 12px; font-size:12px;" onclick="triggerBunnyDirectoryUpload('')">
+                    🗂️ Subir Carpeta Local
+                  </button>
+                </div>
+              </div>
+              <div id="recBunnyUploadProgress" style="display:none; margin-top:12px; background:#ffffff; border:1px solid #d5e6e4; border-radius:10px; padding:10px 12px;">
+                <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; color:var(--navy); margin-bottom:6px;">
+                  <span id="recBunnyProgressLabel">Subiendo archivos...</span>
+                  <span id="recBunnyProgressPct">0%</span>
+                </div>
+                <div style="height:8px; background:#e5efee; border-radius:999px; overflow:hidden;">
+                  <div id="recBunnyProgressBar" style="height:100%; width:0%; background:#0a7c71; transition:width .2s ease;"></div>
+                </div>
+              </div>
+              <input type="file" id="recBunnyFilesInput" multiple style="display:none;" onchange="handleBunnyFilesSelected(this, false)" />
+              <input type="file" id="recBunnyDirInput" webkitdirectory directory multiple style="display:none;" onchange="handleBunnyFilesSelected(this, true)" />
+            </div>
+
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-              <span style="font-size:12.5px; color:var(--ink-secondary);">Organiza las carpetas y archivos editables que el comprador navegará al hacer clic en <strong>Revisar</strong>.</span>
+              <span style="font-size:12px; color:var(--ink-secondary);">Vista previa del árbol que verá el comprador en <strong>Recursos Pachabol → Mi Perfil → Revisar</strong> (nunca se muestran enlaces de Bunny.net).</span>
               <div style="display:flex; gap:8px;">
-                <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:6px 12px; font-size:12px;" onclick="autoGenerateRecFoldersFromModules()">
-                  ⚡ Autogenerar desde Módulos
+                <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:5px 10px; font-size:11.5px;" onclick="autoGenerateRecFoldersFromModules()">
+                  ⚡ Autogenerar Estructura desde Módulos
                 </button>
-                <button type="button" class="btn-pacha-cms btn-pacha-primary" style="padding:6px 12px; font-size:12px;" onclick="addRecFolderItem()">
-                  + Nueva Carpeta
+                <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:5px 10px; font-size:11.5px;" onclick="addRecFolderItem()">
+                  + Carpeta Manual
                 </button>
               </div>
             </div>

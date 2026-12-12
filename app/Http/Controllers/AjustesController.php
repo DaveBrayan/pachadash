@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\SystemSetting;
+use App\Services\BunnyStorageService;
 use App\Services\LibelulaService;
 use App\Services\PayPalService;
 use Illuminate\Http\JsonResponse;
@@ -59,6 +60,12 @@ class AjustesController extends Controller
 
             'pachalab_api_key' => ['nullable', 'string', 'max:255'],
             'aws_s3_bucket' => ['nullable', 'string', 'max:255'],
+
+            'bunny_enabled' => ['nullable', 'boolean'],
+            'bunny_storage_zone' => ['nullable', 'string', 'max:120'],
+            'bunny_api_key' => ['nullable', 'string', 'max:255'],
+            'bunny_storage_host' => ['nullable', 'url', 'max:255'],
+            'bunny_base_path' => ['nullable', 'string', 'max:190'],
 
             'libelula_enabled' => ['nullable', 'boolean'],
             'libelula_environment' => ['required', 'string', 'in:sandbox,production'],
@@ -143,6 +150,18 @@ class AjustesController extends Controller
             'pachalab_api_key' => $validated['pachalab_api_key'] ?? '',
             'aws_s3_bucket' => $validated['aws_s3_bucket'] ?? '',
         ], ['pachalab_api_key']);
+
+        $bunnyHost = trim((string) ($validated['bunny_storage_host'] ?? ''));
+        $bunnyHost = $bunnyHost !== '' ? rtrim($bunnyHost, '/') : BunnyStorageService::DEFAULT_HOST;
+        $bunnyBase = trim(str_replace(['\\', '..'], ['/', ''], (string) ($validated['bunny_base_path'] ?? 'PachaDash')), '/');
+
+        SystemSetting::setMany('storage_bunny', [
+            'bunny_enabled' => $request->boolean('bunny_enabled') ? '1' : '0',
+            'bunny_storage_zone' => trim((string) ($validated['bunny_storage_zone'] ?? '')),
+            'bunny_api_key' => trim((string) ($validated['bunny_api_key'] ?? '')),
+            'bunny_storage_host' => $bunnyHost,
+            'bunny_base_path' => $bunnyBase,
+        ], ['bunny_api_key']);
 
         $systemsInput = $request->input('libelula_systems');
         $normalizedSystems = [];
@@ -292,6 +311,35 @@ class AjustesController extends Controller
     }
 
     /**
+     * Prueba la conexión y credenciales contra Bunny.net Edge Storage API.
+     */
+    public function testBunnyConnection(Request $request, BunnyStorageService $bunny): JsonResponse
+    {
+        SystemSetting::ensureDefaults();
+
+        $overrides = [];
+        foreach (['bunny_storage_zone', 'bunny_api_key', 'bunny_storage_host', 'bunny_base_path'] as $key) {
+            if ($request->filled($key)) {
+                $overrides[$key] = trim((string) $request->input($key));
+            }
+        }
+
+        $result = $bunny->testConnection($overrides);
+
+        if (!empty($result['ok'])) {
+            return response()->json([
+                'status' => 'success',
+                'message' => $result['message'],
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'error',
+            'message' => $result['message'] ?? 'No se pudo conectar con Bunny.net.',
+        ], 422);
+    }
+
+    /**
      * Envía correo de prueba aplicando en memoria la configuración SMTP guardada en BD (sin tocar .env).
      */
     public function testNotificationMail(Request $request): JsonResponse
@@ -372,6 +420,7 @@ class AjustesController extends Controller
 
         $appkeyRaw = (string) ($flat['libelula_appkey'] ?? '');
         $paypalSecretRaw = (string) ($flat['paypal_client_secret'] ?? '');
+        $bunnyApiKeyRaw = (string) ($flat['bunny_api_key'] ?? '');
         $mailPassRaw = (string) ($flat['mail_password'] ?? '');
         $apiRaw = (string) ($flat['pachalab_api_key'] ?? '');
 
@@ -406,6 +455,13 @@ class AjustesController extends Controller
             'has_pachalab_api_key' => trim($apiRaw) !== '',
             'pachalab_api_key_masked' => SystemSetting::maskSecret($apiRaw),
             'aws_s3_bucket' => $flat['aws_s3_bucket'] ?? '',
+
+            'bunny_enabled' => ($flat['bunny_enabled'] ?? '0') === '1',
+            'bunny_storage_zone' => $flat['bunny_storage_zone'] ?? 'pachabol-drive',
+            'has_bunny_api_key' => trim($bunnyApiKeyRaw) !== '',
+            'bunny_api_key_masked' => SystemSetting::maskSecret($bunnyApiKeyRaw),
+            'bunny_storage_host' => $flat['bunny_storage_host'] ?? BunnyStorageService::DEFAULT_HOST,
+            'bunny_base_path' => $flat['bunny_base_path'] ?? 'PachaDash',
 
             'libelula_enabled' => ($flat['libelula_enabled'] ?? '0') === '1',
             'libelula_environment' => $flat['libelula_environment'] ?? 'sandbox',

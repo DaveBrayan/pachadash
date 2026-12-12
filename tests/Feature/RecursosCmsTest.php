@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\SystemSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -491,5 +493,79 @@ class RecursosCmsTest extends TestCase
             ->assertJson(['status' => 'success']);
 
         $this->assertNull($db->table('community_contributions')->where('id', $contribId)->first());
+    }
+
+    public function test_recursos_bunny_folder_upload_tree_and_delete_endpoints(): void
+    {
+        $admin = User::factory()->create();
+        SystemSetting::ensureDefaults();
+        SystemSetting::setMany('storage_bunny', [
+            'bunny_enabled' => '1',
+            'bunny_storage_zone' => 'pachabol-drive',
+            'bunny_api_key' => 'bunny-rw-test-key',
+            'bunny_storage_host' => 'https://storage.bunnycdn.com',
+            'bunny_base_path' => 'PachaDash',
+        ], ['bunny_api_key']);
+
+        $prodResp = $this->actingAs($admin)->postJson('/api/recursos/products', [
+            'title' => 'Pack Bunny Cloud Test',
+            'slug' => 'pack-bunny-cloud-test',
+            'category_slug' => 'syso',
+            'price_bob' => 120,
+            'modules' => [],
+            'folders' => [],
+        ])->assertStatus(200);
+        $productId = $prodResp->json('product.id');
+
+        Http::fake([
+            'https://storage.bunnycdn.com/pachabol-drive/PachaDash/pack-bunny-cloud-test/' => Http::response([
+                ['ObjectName' => '01. Matrices', 'IsDirectory' => true, 'LastChanged' => '2026-12-12T10:00:00'],
+            ], 200),
+            'https://storage.bunnycdn.com/pachabol-drive/PachaDash/pack-bunny-cloud-test/01.%20Matrices/' => Http::response([
+                ['ObjectName' => 'Matriz_IPERC.xlsx', 'IsDirectory' => false, 'Length' => 2048, 'LastChanged' => '2026-12-12T10:01:00'],
+            ], 200),
+            'https://storage.bunnycdn.com/pachabol-drive/PachaDash/pack-bunny-cloud-test/01.%20Matrices/Matriz_IPERC.xlsx' => Http::response('', 201),
+            'https://storage.bunnycdn.com/pachabol-drive/PachaDash/pack-bunny-cloud-test/01.%20Matrices' => Http::response('', 200),
+        ]);
+
+        // Crear carpeta
+        $this->actingAs($admin)->postJson('/api/recursos/bunny/folder', [
+            'product_slug' => 'pack-bunny-cloud-test',
+            'product_id' => $productId,
+            'folder_name' => '01. Matrices',
+        ])->assertStatus(200)
+            ->assertJson(['status' => 'success'])
+            ->assertJsonPath('folders.0.name', '01. Matrices');
+
+        // Subir archivo dentro de la carpeta
+        $fakeFile = UploadedFile::fake()->createWithContent('Matriz_IPERC.xlsx', 'EXCEL_CONTENT_XYZ');
+        $this->actingAs($admin)->post('/api/recursos/bunny/upload', [
+            'product_slug' => 'pack-bunny-cloud-test',
+            'product_id' => $productId,
+            'target_path' => 'PachaDash/pack-bunny-cloud-test/01. Matrices',
+            'file' => $fakeFile,
+        ])->assertStatus(200)
+            ->assertJson(['status' => 'success'])
+            ->assertJsonPath('file.name', 'Matriz_IPERC.xlsx')
+            ->assertJsonPath('folders.0.files.0.bunny_path', 'PachaDash/pack-bunny-cloud-test/01. Matrices/Matriz_IPERC.xlsx');
+
+        // Verificar que se guardó en DB el árbol real
+        $product = \App\Models\RecursosProduct::findOrFail($productId);
+        $this->assertSame('PachaDash/pack-bunny-cloud-test/01. Matrices/Matriz_IPERC.xlsx', $product->folders[0]['files'][0]['bunny_path']);
+
+        // Rechaza borrar fuera del slug del producto
+        $this->actingAs($admin)->deleteJson('/api/recursos/bunny/object', [
+            'product_slug' => 'pack-bunny-cloud-test',
+            'bunny_path' => 'PachaDash/otro-producto/secreto.pdf',
+            'is_directory' => false,
+        ])->assertStatus(422);
+
+        // Permite eliminar objeto dentro del producto
+        $this->actingAs($admin)->deleteJson('/api/recursos/bunny/object', [
+            'product_slug' => 'pack-bunny-cloud-test',
+            'product_id' => $productId,
+            'bunny_path' => 'PachaDash/pack-bunny-cloud-test/01. Matrices/Matriz_IPERC.xlsx',
+            'is_directory' => false,
+        ])->assertStatus(200)->assertJson(['status' => 'success']);
     }
 }

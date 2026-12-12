@@ -40,6 +40,13 @@ class SystemSetting extends Model
                 'pachalab_api_key' => '',
                 'aws_s3_bucket' => 's3://pachabol-cloud-vault-sa-east-1',
             ],
+            'storage_bunny' => [
+                'bunny_enabled' => '0',
+                'bunny_storage_zone' => 'pachabol-drive',
+                'bunny_api_key' => '',
+                'bunny_storage_host' => 'https://storage.bunnycdn.com',
+                'bunny_base_path' => 'PachaDash',
+            ],
             'payments_libelula' => [
                 'libelula_enabled' => '0',
                 'libelula_environment' => 'sandbox',
@@ -97,6 +104,7 @@ class SystemSetting extends Model
             'pachalab_api_key',
             'libelula_appkey',
             'paypal_client_secret',
+            'bunny_api_key',
             'mail_password',
         ];
     }

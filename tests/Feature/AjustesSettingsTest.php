@@ -108,6 +108,12 @@ class AjustesSettingsTest extends TestCase
             'paypal_client_secret' => 'pp-secret-xyz-2026',
             'paypal_webhook_id' => '5WH48273AB123456C',
             'paypal_brand_name' => 'Recursos Pachabol Test',
+
+            'bunny_enabled' => true,
+            'bunny_storage_zone' => 'pachabol-drive',
+            'bunny_api_key' => 'bunny-rw-secret-2026',
+            'bunny_storage_host' => 'https://storage.bunnycdn.com',
+            'bunny_base_path' => 'PachaDash',
         ];
 
         $res = $this->postJson('/api/ajustes/save', $payload);
@@ -116,6 +122,9 @@ class AjustesSettingsTest extends TestCase
             ->assertJsonPath('settings.has_libelula_appkey', true)
             ->assertJsonPath('settings.has_paypal_client_secret', true)
             ->assertJsonPath('settings.paypal_enabled', true)
+            ->assertJsonPath('settings.bunny_enabled', true)
+            ->assertJsonPath('settings.has_bunny_api_key', true)
+            ->assertJsonPath('settings.bunny_storage_zone', 'pachabol-drive')
             ->assertJsonPath('settings.has_mail_password', true)
             ->assertJsonPath('settings.libelula_enabled', true)
             ->assertJsonPath('settings.default_currency', 'USD')
@@ -126,6 +135,10 @@ class AjustesSettingsTest extends TestCase
         $this->assertSame('AZDxjDScFpQtjWTOUtWKbyN', SystemSetting::getValue('paypal_client_id'));
         $this->assertSame('pp-secret-xyz-2026', SystemSetting::getValue('paypal_client_secret'));
         $this->assertSame('5WH48273AB123456C', SystemSetting::getValue('paypal_webhook_id'));
+        $this->assertSame('1', SystemSetting::getValue('bunny_enabled'));
+        $this->assertSame('pachabol-drive', SystemSetting::getValue('bunny_storage_zone'));
+        $this->assertSame('bunny-rw-secret-2026', SystemSetting::getValue('bunny_api_key'));
+        $this->assertSame('PachaDash', SystemSetting::getValue('bunny_base_path'));
         $this->assertSame('USD', SystemSetting::getValue('default_currency'));
         $this->assertSame('1', SystemSetting::getValue('currency_bob_enabled'));
         $this->assertSame('1', SystemSetting::getValue('currency_usd_enabled'));
@@ -145,6 +158,7 @@ class AjustesSettingsTest extends TestCase
         // Re-guardar con secretos vacíos preserva los ya guardados en BD y normaliza coma decimal
         $payload['libelula_appkey'] = '';
         $payload['paypal_client_secret'] = '';
+        $payload['bunny_api_key'] = '';
         $payload['mail_password'] = '';
         $payload['usd_exchange_rate'] = '7,25';
         $this->postJson('/api/ajustes/save', $payload)
@@ -153,6 +167,7 @@ class AjustesSettingsTest extends TestCase
         $this->assertSame('7.25', SystemSetting::getValue('usd_exchange_rate'));
         $this->actingAs(User::factory()->create())->get('/ajustes')->assertStatus(200)->assertSee('value="7.25"', false);
         $this->assertSame('588e5e10-d794-4910-91d2-b3952b54df4d', SystemSetting::getValue('libelula_appkey'));
+        $this->assertSame('bunny-rw-secret-2026', SystemSetting::getValue('bunny_api_key'));
         $this->assertSame('pp-secret-xyz-2026', SystemSetting::getValue('paypal_client_secret'));
         $this->assertSame('secreto-smtp-2026', SystemSetting::getValue('mail_password'));
 
@@ -194,6 +209,22 @@ class AjustesSettingsTest extends TestCase
         Http::assertSent(function ($request) {
             return $request->url() === 'https://api-m.sandbox.paypal.com/v1/oauth2/token'
                 && $request->hasHeader('Authorization');
+        });
+
+        // Probar conexión Bunny.net Storage usando AccessKey guardada en BD
+        Http::fake([
+            'https://storage.bunnycdn.com/pachabol-drive/PachaDash/' => Http::response([
+                ['ObjectName' => 'pack-syso', 'IsDirectory' => true],
+            ], 200),
+        ]);
+
+        $bunnyTest = $this->postJson('/api/ajustes/bunny/test', []);
+        $bunnyTest->assertStatus(200)
+            ->assertJson(['status' => 'success']);
+
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://storage.bunnycdn.com/pachabol-drive/PachaDash/'
+                && ($request->header('AccessKey')[0] ?? '') === 'bunny-rw-secret-2026';
         });
     }
 }

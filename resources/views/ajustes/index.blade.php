@@ -192,6 +192,24 @@
             <input type="number" id="set_usd_exchange_rate" step="0.01" min="0.10" max="999" value="{{ number_format((float) ($settings['usd_exchange_rate'] ?? 6.96), 2, '.', '') }}" placeholder="6.96" />
           </div>
         </div>
+
+        <hr style="border:none; border-top:1px solid #e7eff0; margin:22px 0;" />
+        <div class="ajustes-banner-card" style="margin-bottom:0;">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+              <strong style="font-size:14.5px; color:var(--navy);">🐰 Almacenamiento Privado en Bunny.net Storage</strong>
+              <span class="ajustes-badge-pill {{ !empty($settings['has_bunny_api_key']) && !empty($settings['bunny_enabled']) ? '' : 'is-warn' }}" id="bunnyGeneralShortcutBadge">
+                {{ !empty($settings['has_bunny_api_key']) && !empty($settings['bunny_enabled']) ? '✓ Activo (' . ($settings['bunny_storage_zone'] ?? 'pachabol-drive') . ')' : 'Pendiente de configurar' }}
+              </span>
+            </div>
+            <div style="font-size:12px; color:var(--muted);">
+              Configura tu Storage Zone (<code>{{ $settings['bunny_storage_zone'] ?? 'pachabol-drive' }}</code>) y AccessKey para subir carpetas/archivos directamente desde PachaDash y entregarlos en la web de Recursos.
+            </div>
+          </div>
+          <button type="button" class="ajustes-btn-secondary" onclick="const btn = document.querySelector('.setting-tab-btn[onclick*=&quot;sec-api&quot;]'); if(btn) switchSettingsSection(btn, 'sec-api');">
+            ⚙️ Configurar Bunny.net
+          </button>
+        </div>
       </section>
 
       <!-- SECCIÓN SEGURIDAD -->
@@ -725,11 +743,106 @@
 
         <div class="setting-form-row">
           <div class="setting-label-col">
-            <b>Conector AWS S3 (Recursos)</b>
-            <small>Bucket o almacenamiento configurado</small>
+            <b>Conector AWS S3 (Legacy)</b>
+            <small>Bucket referencial anterior</small>
           </div>
           <div class="setting-input-col">
             <input type="text" id="set_aws_s3_bucket" value="{{ $settings['aws_s3_bucket'] ?? 's3://pachabol-cloud-vault-sa-east-1' }}" />
+          </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid #e7eff0; margin:24px 0;" />
+
+        <!-- BUNNY.NET EDGE STORAGE (CARPETAS Y ARCHIVOS DE RECURSOS) -->
+        <div class="ajustes-subblock" id="bunnyStorageSettingsBlock">
+          <div class="ajustes-subblock-head">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+                <strong style="font-size:15px; color:var(--navy);">🐰 Bunny.net Edge Storage (Nube de Recursos)</strong>
+                <span class="ajustes-badge-pill {{ !empty($settings['has_bunny_api_key']) ? '' : 'is-warn' }}" id="bunnyStatusBadge">
+                  {{ !empty($settings['has_bunny_api_key']) ? '✓ AccessKey en Base de Datos' : 'Sin AccessKey configurada' }}
+                </span>
+              </div>
+              <div style="font-size:12px; color:var(--muted);">
+                Sube carpetas y archivos editables desde <strong>Productos</strong> hacia tu Storage Zone en Bunny.net. Los compradores descargan siempre a través de Recursos Pachabol (nunca ven enlaces de Bunny.net).
+              </div>
+            </div>
+            <button type="button" class="ajustes-btn-secondary" onclick="testBunnyConnectionBtn()">
+              🔌 Probar Conexión Bunny.net
+            </button>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Habilitar Almacenamiento Bunny.net</b>
+              <small>Activa subida de archivos en Productos y descarga privada para compradores</small>
+            </div>
+            <div class="setting-input-col">
+              <div class="toggle-switch-ui" id="sw_bunny_enabled" data-checked="{{ !empty($settings['bunny_enabled']) ? '1' : '0' }}" onclick="toggleSettingSwitch(this)">
+                <div class="toggle-thumb-node"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Storage Zone Name *</b>
+              <small>Nombre exacto de tu zona en Bunny.net (ej. <code>pachabol-drive</code>)</small>
+            </div>
+            <div class="setting-input-col">
+              <input type="text" id="set_bunny_storage_zone" value="{{ $settings['bunny_storage_zone'] ?? 'pachabol-drive' }}" placeholder="pachabol-drive" />
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Storage Password / AccessKey *</b>
+              <small>En Bunny → Storage → <em>pachabol-drive</em> → <strong>FTP &amp; API Access → Password</strong> (RW)</small>
+            </div>
+            <div class="setting-input-col">
+              <div class="smtp-password-wrap">
+                <input type="password" id="set_bunny_api_key" placeholder="{{ !empty($settings['has_bunny_api_key']) ? 'Guardada en BD (' . ($settings['bunny_api_key_masked'] ?? '••••') . ') — deja vacío para mantener' : 'Pega la Storage Password (FTP & API Access)' }}" autocomplete="new-password" />
+                <button type="button" class="smtp-eye-btn" onclick="toggleSecretInput(this, 'set_bunny_api_key')" title="Mostrar u ocultar AccessKey">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+              @if(!empty($settings['has_bunny_api_key']))
+                <span class="setting-secret-hint" id="bunnyKeySavedHint">🔒 AccessKey guardada en BD ({{ $settings['bunny_api_key_masked'] }})</span>
+              @else
+                <span class="setting-secret-hint" id="bunnyKeySavedHint" style="display:none;"></span>
+              @endif
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Endpoint Regional de Bunny Storage</b>
+              <small>Debe coincidir con el Hostname mostrado en <em>FTP &amp; API Access</em></small>
+            </div>
+            <div class="setting-input-col">
+              @php($bunnyHost = $settings['bunny_storage_host'] ?? 'https://storage.bunnycdn.com')
+              <select id="set_bunny_storage_host">
+                <option value="https://storage.bunnycdn.com" {{ $bunnyHost === 'https://storage.bunnycdn.com' ? 'selected' : '' }}>https://storage.bunnycdn.com (Falkenstein / Europa - Por defecto)</option>
+                <option value="https://br.storage.bunnycdn.com" {{ $bunnyHost === 'https://br.storage.bunnycdn.com' ? 'selected' : '' }}>https://br.storage.bunnycdn.com (São Paulo - Sudamérica)</option>
+                <option value="https://ny.storage.bunnycdn.com" {{ $bunnyHost === 'https://ny.storage.bunnycdn.com' ? 'selected' : '' }}>https://ny.storage.bunnycdn.com (New York - US East)</option>
+                <option value="https://la.storage.bunnycdn.com" {{ $bunnyHost === 'https://la.storage.bunnycdn.com' ? 'selected' : '' }}>https://la.storage.bunnycdn.com (Los Angeles - US West)</option>
+                <option value="https://uk.storage.bunnycdn.com" {{ $bunnyHost === 'https://uk.storage.bunnycdn.com' ? 'selected' : '' }}>https://uk.storage.bunnycdn.com (London - UK)</option>
+                <option value="https://se.storage.bunnycdn.com" {{ $bunnyHost === 'https://se.storage.bunnycdn.com' ? 'selected' : '' }}>https://se.storage.bunnycdn.com (Stockholm - SE)</option>
+                <option value="https://sg.storage.bunnycdn.com" {{ $bunnyHost === 'https://sg.storage.bunnycdn.com' ? 'selected' : '' }}>https://sg.storage.bunnycdn.com (Singapore - SG)</option>
+                <option value="https://jh.storage.bunnycdn.com" {{ $bunnyHost === 'https://jh.storage.bunnycdn.com' ? 'selected' : '' }}>https://jh.storage.bunnycdn.com (Johannesburg - ZA)</option>
+                <option value="https://syd.storage.bunnycdn.com" {{ $bunnyHost === 'https://syd.storage.bunnycdn.com' ? 'selected' : '' }}>https://syd.storage.bunnycdn.com (Sydney - AU)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Carpeta Raíz en Storage Zone</b>
+              <small>Según tu captura de Bunny: <code>pachabol-drive &gt; PachaDash</code></small>
+            </div>
+            <div class="setting-input-col">
+              <input type="text" id="set_bunny_base_path" value="{{ $settings['bunny_base_path'] ?? 'PachaDash' }}" placeholder="PachaDash" />
+            </div>
           </div>
         </div>
       </section>

@@ -57,6 +57,10 @@ Route::post('/api/recursos/products/{id}/toggle-featured', [RecursosCmsControlle
 Route::post('/api/recursos/products/{id}/duplicate', [RecursosCmsController::class, 'duplicateProduct'])->name('recursos.products.duplicate');
 Route::delete('/api/recursos/products/{id}', [RecursosCmsController::class, 'deleteProduct'])->name('recursos.products.delete');
 Route::post('/api/recursos/upload-image', [RecursosCmsController::class, 'uploadImage'])->name('recursos.upload-image');
+Route::get('/api/recursos/bunny/tree', [RecursosCmsController::class, 'getBunnyProductTree'])->name('recursos.bunny.tree');
+Route::post('/api/recursos/bunny/folder', [RecursosCmsController::class, 'createBunnyFolder'])->name('recursos.bunny.create_folder');
+Route::post('/api/recursos/bunny/upload', [RecursosCmsController::class, 'uploadBunnyFile'])->name('recursos.bunny.upload');
+Route::delete('/api/recursos/bunny/object', [RecursosCmsController::class, 'deleteBunnyObject'])->name('recursos.bunny.delete');
 Route::get('/api/recursos/asset-preview/{path}', [RecursosCmsController::class, 'previewAsset'])->where('path', '.*')->name('recursos.asset-preview');
 
 // Marketing Recursos Pachabol — Cupones paginados y Descuentos/Ofertas
@@ -118,4 +122,5 @@ Route::get('/api/ajustes', [AjustesController::class, 'getSettings'])->name('aju
 Route::post('/api/ajustes/save', [AjustesController::class, 'saveSettings'])->name('ajustes.save');
 Route::post('/api/ajustes/libelula/test', [AjustesController::class, 'testLibelulaConnection'])->name('ajustes.libelula.test');
 Route::post('/api/ajustes/paypal/test', [AjustesController::class, 'testPayPalConnection'])->name('ajustes.paypal.test');
+Route::post('/api/ajustes/bunny/test', [AjustesController::class, 'testBunnyConnection'])->name('ajustes.bunny.test');
 Route::post('/api/ajustes/notifications/test-mail', [AjustesController::class, 'testNotificationMail'])->name('ajustes.notifications.test_mail');

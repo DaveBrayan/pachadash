@@ -253,6 +253,12 @@ function collectAjustesPayload() {
     pachalab_api_key: document.getElementById('set_pachalab_api_key')?.value || '',
     aws_s3_bucket: document.getElementById('set_aws_s3_bucket')?.value || '',
 
+    bunny_enabled: getSwitchState('sw_bunny_enabled'),
+    bunny_storage_zone: document.getElementById('set_bunny_storage_zone')?.value || 'pachabol-drive',
+    bunny_api_key: document.getElementById('set_bunny_api_key')?.value || '',
+    bunny_storage_host: document.getElementById('set_bunny_storage_host')?.value || 'https://storage.bunnycdn.com',
+    bunny_base_path: document.getElementById('set_bunny_base_path')?.value || 'PachaDash',
+
     libelula_enabled: getSwitchState('sw_libelula_enabled'),
     libelula_environment: document.getElementById('set_libelula_environment')?.value || 'sandbox',
     libelula_api_url: document.getElementById('set_libelula_api_url')?.value || 'https://api.libelula.bo',
@@ -339,6 +345,32 @@ function refreshSecretHints(settings) {
 
   const apiInp = document.getElementById('set_pachalab_api_key');
   if (apiInp) apiInp.value = '';
+
+  const bunnyBadge = document.getElementById('bunnyStatusBadge');
+  const bunnyGeneralBadge = document.getElementById('bunnyGeneralShortcutBadge');
+  const bunnyHint = document.getElementById('bunnyKeySavedHint');
+  const bunnyInp = document.getElementById('set_bunny_api_key');
+  if (bunnyInp) bunnyInp.value = '';
+  if (settings.has_bunny_api_key) {
+    if (bunnyBadge) {
+      bunnyBadge.classList.remove('is-warn');
+      bunnyBadge.textContent = '✓ AccessKey en Base de Datos';
+    }
+    if (bunnyHint) {
+      bunnyHint.style.display = 'inline-flex';
+      bunnyHint.textContent = `🔒 AccessKey guardada en BD (${settings.bunny_api_key_masked})`;
+    }
+    if (bunnyInp) {
+      bunnyInp.placeholder = `Guardada en BD (${settings.bunny_api_key_masked}) — deja vacío para mantener`;
+    }
+  }
+  if (bunnyGeneralBadge) {
+    const activeBunny = Boolean(settings.has_bunny_api_key && settings.bunny_enabled);
+    bunnyGeneralBadge.classList.toggle('is-warn', !activeBunny);
+    bunnyGeneralBadge.textContent = activeBunny
+      ? `✓ Activo (${settings.bunny_storage_zone || 'pachabol-drive'})`
+      : 'Pendiente de configurar';
+  }
 
   const paypalBadge = document.getElementById('paypalStatusBadge');
   const paypalHint = document.getElementById('paypalSecretSavedHint');
@@ -481,6 +513,39 @@ async function testPayPalConnectionBtn() {
     }
   } catch (err) {
     window.pachaSwalError('Error de Red', 'No se pudo contactar con el endpoint de prueba de PayPal.');
+  }
+}
+
+async function testBunnyConnectionBtn() {
+  const payload = {
+    bunny_storage_zone: document.getElementById('set_bunny_storage_zone')?.value || '',
+    bunny_api_key: document.getElementById('set_bunny_api_key')?.value || '',
+    bunny_storage_host: document.getElementById('set_bunny_storage_host')?.value || 'https://storage.bunnycdn.com',
+    bunny_base_path: document.getElementById('set_bunny_base_path')?.value || 'PachaDash'
+  };
+
+  if (typeof window.pachaSwalLoading === 'function') {
+    window.pachaSwalLoading('Probando Bunny.net...', `Conectando con Storage Zone "${payload.bunny_storage_zone || 'pachabol-drive'}"`);
+  }
+
+  try {
+    const res = await fetch('/api/ajustes/bunny/test', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': getCsrfToken(),
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok && data.status === 'success') {
+      window.pachaSwalSuccess('¡Conexión Exitosa con Bunny.net!', data.message);
+    } else {
+      window.pachaSwalError('Error en Bunny.net', data.message || 'No se pudo conectar con la Storage Zone.');
+    }
+  } catch (err) {
+    window.pachaSwalError('Error de Red', 'No se pudo contactar con el endpoint de prueba de Bunny.net.');
   }
 }
 
