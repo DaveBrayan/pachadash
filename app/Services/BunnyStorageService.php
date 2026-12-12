@@ -329,6 +329,155 @@ class BunnyStorageService
         }
     }
 
+    public function downloadFile(string $remotePath, ?array $config = null): array
+    {
+        $cfg = $config ?? $this->getConfig();
+        if (!$this->isConfigured($cfg)) {
+            return ['ok' => false, 'message' => 'Configura primero las credenciales de Bunny.net en Ajustes.'];
+        }
+
+        $clean = $this->normalizePath($remotePath);
+        if ($clean === '') {
+            return ['ok' => false, 'message' => 'Ruta de archivo inválida.'];
+        }
+
+        $url = $this->buildObjectUrl($clean, $cfg, false);
+
+        try {
+            /** @var Response $response */
+            $response = Http::timeout(60)
+                ->withHeaders([
+                    'AccessKey' => $cfg['api_key'],
+                ])
+                ->get($url);
+
+            if ($response->successful()) {
+                return [
+                    'ok' => true,
+                    'body' => $response->body(),
+                    'content_type' => (string) ($response->header('Content-Type') ?: $this->guessMimeType($clean)),
+                ];
+            }
+
+            return ['ok' => false, 'message' => $this->formatErrorMessage($response)];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => 'Error descargando archivo en Bunny.net: ' . $e->getMessage()];
+        }
+    }
+
+    public function renameObject(string $oldPath, string $newName, bool $isDirectory = false, ?array $config = null): array
+    {
+        $cfg = $config ?? $this->getConfig();
+        if (!$this->isConfigured($cfg)) {
+            return ['ok' => false, 'message' => 'Configura primero las credenciales de Bunny.net en Ajustes.'];
+        }
+
+        $cleanOld = $this->normalizePath($oldPath);
+        $cleanName = trim(str_replace(['\\', '/', '..'], '', $newName));
+        if ($cleanOld === '' || $cleanName === '') {
+            return ['ok' => false, 'message' => 'El nombre nuevo no puede estar vacío.'];
+        }
+
+        $parentDir = dirname($cleanOld);
+        $newPath = ($parentDir !== '.' && $parentDir !== '')
+            ? $this->normalizePath($parentDir . '/' . $cleanName)
+            : $cleanName;
+
+        if ($newPath === $cleanOld) {
+            return ['ok' => true, 'path' => $newPath];
+        }
+
+        if (!$isDirectory) {
+            $dl = $this->downloadFile($cleanOld, $cfg);
+            if (empty($dl['ok'])) {
+                return $dl;
+            }
+            $up = $this->uploadFile($newPath, (string) ($dl['body'] ?? ''), (string) ($dl['content_type'] ?? 'application/octet-stream'), $cfg);
+            if (empty($up['ok'])) {
+                return $up;
+            }
+            $del = $this->deleteObject($cleanOld, false, $cfg);
+            if (empty($del['ok'])) {
+                return $del;
+            }
+            return ['ok' => true, 'path' => $newPath];
+        }
+
+        $copyRes = $this->copyDirectoryRecursive($cleanOld, $newPath, $cfg, 0);
+        if (empty($copyRes['ok'])) {
+            return $copyRes;
+        }
+        $delRes = $this->deleteObject($cleanOld, true, $cfg);
+        if (empty($delRes['ok'])) {
+            return $delRes;
+        }
+
+        return ['ok' => true, 'path' => $newPath];
+    }
+
+    protected function copyDirectoryRecursive(string $sourceDir, string $destDir, array $cfg, int $depth): array
+    {
+        if ($depth > 6) {
+            return ['ok' => true];
+        }
+
+        $mk = $this->createFolder($destDir, $cfg);
+        if (empty($mk['ok'])) {
+            return $mk;
+        }
+
+        $listed = $this->listDirectory($sourceDir, $cfg);
+        if (empty($listed['ok'])) {
+            return $listed;
+        }
+
+        foreach ($listed['items'] ?? [] as $entry) {
+            $name = trim((string) ($entry['ObjectName'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $srcChild = $this->normalizePath($sourceDir . '/' . $name);
+            $dstChild = $this->normalizePath($destDir . '/' . $name);
+
+            if (!empty($entry['IsDirectory'])) {
+                $subRes = $this->copyDirectoryRecursive($srcChild, $dstChild, $cfg, $depth + 1);
+                if (empty($subRes['ok'])) {
+                    return $subRes;
+                }
+            } else {
+                $dl = $this->downloadFile($srcChild, $cfg);
+                if (empty($dl['ok'])) {
+                    return $dl;
+                }
+                $up = $this->uploadFile($dstChild, (string) ($dl['body'] ?? ''), (string) ($dl['content_type'] ?? 'application/octet-stream'), $cfg);
+                if (empty($up['ok'])) {
+                    return $up;
+                }
+            }
+        }
+
+        return ['ok' => true];
+    }
+
+    public function guessMimeType(string $filename): string
+    {
+        return match (strtolower((string) pathinfo($filename, PATHINFO_EXTENSION))) {
+            'png' => 'image/png',
+            'jpg', 'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            'gif' => 'image/gif',
+            'svg' => 'image/svg+xml',
+            'pdf' => 'application/pdf',
+            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'xls' => 'application/vnd.ms-excel',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'doc' => 'application/msword',
+            'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            'zip' => 'application/zip',
+            default => 'application/octet-stream',
+        };
+    }
+
     /**
      * Construye el árbol de carpetas y archivos guardado en DB a partir de Bunny.net para un producto.
      */

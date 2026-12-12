@@ -1110,6 +1110,90 @@ class RecursosCmsController extends Controller
         ]);
     }
 
+    /**
+     * Renombra un archivo o carpeta dentro de la ruta del producto en Bunny.net.
+     */
+    public function renameBunnyObject(Request $request, BunnyStorageService $bunny): JsonResponse
+    {
+        $cfg = $bunny->getConfig();
+        if (!$bunny->isEnabled($cfg)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Bunny.net no está configurado o habilitado en Ajustes.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'product_slug' => ['required', 'string', 'max:180'],
+            'bunny_path' => ['required', 'string', 'max:500'],
+            'new_name' => ['required', 'string', 'max:180'],
+            'is_directory' => ['nullable', 'boolean'],
+            'product_id' => ['nullable', 'integer'],
+        ]);
+
+        $slug = Str::slug((string) $validated['product_slug']);
+        $productRoot = $bunny->buildProductRootPath($slug, $cfg);
+        $targetPath = $bunny->normalizePath((string) $validated['bunny_path']);
+
+        if ($targetPath === '' || !str_starts_with($targetPath, $productRoot . '/')) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Ruta protegida o fuera del producto actual.',
+            ], 422);
+        }
+
+        $res = $bunny->renameObject(
+            $targetPath,
+            (string) $validated['new_name'],
+            $request->boolean('is_directory'),
+            $cfg
+        );
+        if (empty($res['ok'])) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $res['message'] ?? 'No se pudo renombrar en Bunny.net.',
+            ], 422);
+        }
+
+        $tree = $bunny->buildTreeForProductSlug($slug, $cfg);
+        $folders = $tree['folders'] ?? [];
+        $stats = $tree['stats'] ?? ['folders' => 0, 'files' => 0, 'total_size_label' => '0 KB'];
+        $this->syncBunnyFoldersToProduct($validated['product_id'] ?? null, $slug, $folders, $stats);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Nombre actualizado correctamente.',
+            'new_path' => $res['path'] ?? $targetPath,
+            'folders' => $folders,
+            'stats' => $stats,
+        ]);
+    }
+
+    /**
+     * Sirve una vista previa (miniatura de imagen) privada desde Bunny.net solo para el CMS de PachaDash.
+     */
+    public function previewBunnyFile(Request $request, BunnyStorageService $bunny): \Illuminate\Http\Response
+    {
+        $cfg = $bunny->getConfig();
+        abort_unless($bunny->isEnabled($cfg), 404);
+
+        $rawPath = (string) $request->query('path', '');
+        $cleanPath = $bunny->normalizePath($rawPath);
+        $basePath = $bunny->normalizePath((string) ($cfg['base_path'] ?? ''));
+
+        if ($cleanPath === '' || ($basePath !== '' && !str_starts_with($cleanPath, $basePath . '/'))) {
+            abort(403);
+        }
+
+        $dl = $bunny->downloadFile($cleanPath, $cfg);
+        abort_if(empty($dl['ok']), 404);
+
+        return response((string) ($dl['body'] ?? ''), 200, [
+            'Content-Type' => (string) ($dl['content_type'] ?? $bunny->guessMimeType($cleanPath)),
+            'Cache-Control' => 'private, max-age=300',
+        ]);
+    }
+
     protected function resolveProductSlugFromRequest(Request $request): string
     {
         $raw = trim((string) $request->input('product_slug', ''));

@@ -60,6 +60,8 @@ Route::post('/api/recursos/upload-image', [RecursosCmsController::class, 'upload
 Route::get('/api/recursos/bunny/tree', [RecursosCmsController::class, 'getBunnyProductTree'])->name('recursos.bunny.tree');
 Route::post('/api/recursos/bunny/folder', [RecursosCmsController::class, 'createBunnyFolder'])->name('recursos.bunny.create_folder');
 Route::post('/api/recursos/bunny/upload', [RecursosCmsController::class, 'uploadBunnyFile'])->name('recursos.bunny.upload');
+Route::post('/api/recursos/bunny/rename', [RecursosCmsController::class, 'renameBunnyObject'])->name('recursos.bunny.rename');
+Route::get('/api/recursos/bunny/preview', [RecursosCmsController::class, 'previewBunnyFile'])->name('recursos.bunny.preview');
 Route::delete('/api/recursos/bunny/object', [RecursosCmsController::class, 'deleteBunnyObject'])->name('recursos.bunny.delete');
 Route::get('/api/recursos/asset-preview/{path}', [RecursosCmsController::class, 'previewAsset'])->where('path', '.*')->name('recursos.asset-preview');
 

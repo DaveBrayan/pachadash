@@ -1336,6 +1336,132 @@
     return '📄';
   }
 
+  function isDriveImageExt(ext) {
+    return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(String(ext || '').toLowerCase());
+  }
+
+  window.closeAllPachaDriveMenus = function () {
+    document.querySelectorAll('.pacha-drive-menu-popover.is-open').forEach(el => el.classList.remove('is-open'));
+  };
+
+  window.togglePachaDriveMenu = function (menuId) {
+    const target = document.getElementById(menuId);
+    if (!target) return;
+    const willOpen = !target.classList.contains('is-open');
+    closeAllPachaDriveMenus();
+    if (willOpen) {
+      target.classList.add('is-open');
+    }
+  };
+
+  if (!window.__pachaDriveMenuOutsideBound) {
+    window.__pachaDriveMenuOutsideBound = true;
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.pacha-drive-menu-wrap')) {
+        closeAllPachaDriveMenus();
+      }
+    });
+  }
+
+  function buildDriveItemMenuHtml(menuId, opts) {
+    const isDir = Boolean(opts.isDir);
+    const safeName = escapeRecHtml(opts.name || '');
+    const safePath = escapeRecHtml(opts.bunnyPath || '');
+    const manualIdx = Number.isInteger(opts.manualFileIdx) ? opts.manualFileIdx : -1;
+    const renameCall = `event.stopPropagation(); closeAllPachaDriveMenus(); renameDriveObjectPrompt(${isDir ? 'true' : 'false'}, '${safePath}', '${safeName}', ${manualIdx})`;
+    const deleteCall = opts.bunnyPath
+      ? `event.stopPropagation(); closeAllPachaDriveMenus(); deleteBunnyObjectItem('${safePath}', ${isDir ? 'true' : 'false'}, '${safeName}')`
+      : isDir
+        ? `event.stopPropagation(); closeAllPachaDriveMenus(); removeManualDriveFolder('${safeName}')`
+        : `event.stopPropagation(); closeAllPachaDriveMenus(); removeManualDriveFile(${manualIdx})`;
+
+    return `
+      <div class="pacha-drive-menu-wrap">
+        <button type="button" class="pacha-drive-dots-btn" onclick="event.stopPropagation(); togglePachaDriveMenu('${menuId}')" title="Opciones">⋮</button>
+        <div class="pacha-drive-menu-popover" id="${menuId}">
+          <button type="button" class="pacha-drive-menu-item" onclick="${renameCall}">✏️ Cambiar nombre</button>
+          <button type="button" class="pacha-drive-menu-item is-danger" onclick="${deleteCall}">🗑️ Eliminar</button>
+        </div>
+      </div>
+    `;
+  }
+
+  window.renameDriveObjectPrompt = async function (isDir, bunnyPath, currentName, manualFileIdx = -1) {
+    const result = await Swal.fire({
+      title: isDir ? 'Renombrar Carpeta' : 'Renombrar Archivo',
+      input: 'text',
+      inputValue: currentName || '',
+      inputPlaceholder: 'Nuevo nombre...',
+      showCancelButton: true,
+      confirmButtonText: 'Guardar Nombre',
+      cancelButtonText: 'Cancelar',
+      customClass: {
+        popup: 'pacha-swal-popup',
+        title: 'pacha-swal-title',
+        htmlContainer: 'pacha-swal-html',
+        confirmButton: 'pacha-swal-confirm',
+        cancelButton: 'pacha-swal-cancel',
+        input: 'pacha-swal-input',
+        actions: 'pacha-swal-actions'
+      },
+      buttonsStyling: false,
+      reverseButtons: true
+    });
+
+    const newName = (result.value || '').trim();
+    if (!result.isConfirmed || !newName || newName === currentName) return;
+
+    if (!bunnyPath) {
+      const state = resolveCurrentDriveState();
+      if (isDir) {
+        const list = state.currentFolder ? state.currentFolder.folders : recWizardFolders;
+        const target = (list || []).find(f => f.name === currentName);
+        if (target) target.name = newName;
+      } else if (state.currentFolder && state.currentFolder.files && state.currentFolder.files[manualFileIdx]) {
+        state.currentFolder.files[manualFileIdx].name = newName;
+      }
+      renderRecFoldersList();
+      return;
+    }
+
+    const slug = getActiveRecProductSlug();
+    if (!slug) return;
+
+    if (typeof window.pachaSwalLoading === 'function') {
+      window.pachaSwalLoading('Renombrando...', `Actualizando "${currentName}" a "${newName}" en Bunny.net`);
+    }
+
+    try {
+      const res = await fetch('/api/recursos/bunny/rename', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-TOKEN': csrfToken(),
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+          product_slug: slug,
+          product_id: document.getElementById('recProdId')?.value || null,
+          bunny_path: bunnyPath,
+          new_name: newName,
+          is_directory: Boolean(isDir)
+        })
+      });
+      const data = await res.json();
+      if (typeof Swal !== 'undefined' && Swal.isVisible()) Swal.close();
+      if (!res.ok || data.status !== 'success') {
+        alertRecError('No se pudo renombrar', data.message || 'Error actualizando el nombre en Bunny.net.');
+        return;
+      }
+      recWizardFolders = (data.folders || []).map(cloneRecFolderNode).filter(Boolean);
+      renderRecFoldersList();
+      notifyRec(data.message || 'Nombre actualizado.', 'success');
+    } catch (e) {
+      if (typeof Swal !== 'undefined' && Swal.isVisible()) Swal.close();
+      alertRecError('Error de Red', 'No se pudo conectar para renombrar.');
+    }
+  };
+
   function renderRecFoldersList() {
     updateBunnyToolbarStatusUI();
     const box = document.getElementById('recProdFoldersList');
@@ -1361,13 +1487,15 @@
     }
 
     if (recDriveViewMode === 'list') {
-      const folderRows = folders.map(fol => {
+      const folderRows = folders.map((fol, idx) => {
         const stats = countRecFoldersTreeStats([fol]);
         const subLabel = `${stats.folders - 1} subcarpeta(s) · ${stats.files} archivo(s)`;
         const isVirtualRoot = Boolean(fol.bunny_path && recBunnyState.rootPath && fol.bunny_path === recBunnyState.rootPath);
-        const delAttr = fol.bunny_path
-          ? `event.stopPropagation(); deleteBunnyObjectItem('${escapeRecHtml(fol.bunny_path)}', true, '${escapeRecHtml(fol.name)}')`
-          : `event.stopPropagation(); removeManualDriveFolder('${escapeRecHtml(fol.name)}')`;
+        const menuHtml = isVirtualRoot ? '' : buildDriveItemMenuHtml(`drv-list-fol-${idx}`, {
+          isDir: true,
+          name: fol.name,
+          bunnyPath: fol.bunny_path || ''
+        });
         return `
           <tr class="pacha-drive-list-row-folder" onclick="openRecDriveFolder('${escapeRecHtml(fol.name)}')">
             <td>
@@ -1379,18 +1507,19 @@
             <td>Carpeta</td>
             <td style="color:var(--muted);">${escapeRecHtml(subLabel)}</td>
             <td>${fol.bunny_path ? '<span class="tag-badge tag-green">☁️ Bunny</span>' : '<span class="tag-badge tag-orange">Local</span>'}</td>
-            <td style="text-align:right;">
-              ${isVirtualRoot ? '' : `<button type="button" class="pacha-drive-item-del" onclick="${delAttr}" title="Eliminar carpeta">🗑️</button>`}
-            </td>
+            <td style="text-align:right;">${menuHtml}</td>
           </tr>
         `;
       }).join('');
 
       const fileRows = files.map((fl, fIdx) => {
         const ext = String(fl.ext || 'file').toLowerCase();
-        const delAttr = fl.bunny_path
-          ? `deleteBunnyObjectItem('${escapeRecHtml(fl.bunny_path)}', false, '${escapeRecHtml(fl.name)}')`
-          : `removeManualDriveFile(${fIdx})`;
+        const menuHtml = buildDriveItemMenuHtml(`drv-list-fil-${fIdx}`, {
+          isDir: false,
+          name: fl.name,
+          bunnyPath: fl.bunny_path || '',
+          manualFileIdx: fIdx
+        });
         return `
           <tr>
             <td>
@@ -1402,9 +1531,7 @@
             <td><span class="pacha-drive-ext-badge ext-${escapeRecHtml(ext)}">${escapeRecHtml(ext.toUpperCase())}</span></td>
             <td style="color:var(--muted);">${escapeRecHtml(fl.size || '—')}</td>
             <td>${fl.bunny_path ? '<span class="tag-badge tag-green">☁️ Bunny</span>' : '<span class="tag-badge tag-orange">Local</span>'}</td>
-            <td style="text-align:right;">
-              <button type="button" class="pacha-drive-item-del" onclick="${delAttr}" title="Eliminar archivo">🗑️</button>
-            </td>
+            <td style="text-align:right;">${menuHtml}</td>
           </tr>
         `;
       }).join('');
@@ -1430,13 +1557,13 @@
       return;
     }
 
-    // Vista Mosaicos (Grid estilo Google Drive)
+    // Vista Mosaicos (Grid estilo Google Drive con miniaturas y menú de 3 puntos)
     let html = '';
     if (folders.length) {
       html += `<div style="margin-bottom:${files.length ? '18px' : '0'};">
         <h5 class="pacha-drive-section-label">Carpetas (${folders.length})</h5>
         <div class="pacha-drive-grid">
-          ${folders.map(fol => {
+          ${folders.map((fol, idx) => {
             const stats = countRecFoldersTreeStats([fol]);
             const subCount = Math.max(0, stats.folders - 1);
             const metaText = [
@@ -1444,9 +1571,11 @@
               `${stats.files} arch.`
             ].filter(Boolean).join(' · ');
             const isVirtualRoot = Boolean(fol.bunny_path && recBunnyState.rootPath && fol.bunny_path === recBunnyState.rootPath);
-            const delAttr = fol.bunny_path
-              ? `event.stopPropagation(); deleteBunnyObjectItem('${escapeRecHtml(fol.bunny_path)}', true, '${escapeRecHtml(fol.name)}')`
-              : `event.stopPropagation(); removeManualDriveFolder('${escapeRecHtml(fol.name)}')`;
+            const menuHtml = isVirtualRoot ? '' : buildDriveItemMenuHtml(`drv-grid-fol-${idx}`, {
+              isDir: true,
+              name: fol.name,
+              bunnyPath: fol.bunny_path || ''
+            });
             return `
               <div class="pacha-drive-folder-card" role="button" tabindex="0" onclick="openRecDriveFolder('${escapeRecHtml(fol.name)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRecDriveFolder('${escapeRecHtml(fol.name)}');}">
                 <span class="pacha-drive-folder-icon">📁</span>
@@ -1454,7 +1583,7 @@
                   <div class="pacha-drive-card-title" title="${escapeRecHtml(fol.name)}">${escapeRecHtml(fol.name)}</div>
                   <div class="pacha-drive-card-sub">${escapeRecHtml(metaText)}</div>
                 </div>
-                ${isVirtualRoot ? '' : `<button type="button" class="pacha-drive-item-del" onclick="${delAttr}" title="Eliminar carpeta">🗑️</button>`}
+                ${menuHtml}
               </div>
             `;
           }).join('')}
@@ -1468,21 +1597,33 @@
         <div class="pacha-drive-grid">
           ${files.map((fl, fIdx) => {
             const ext = String(fl.ext || 'file').toLowerCase();
-            const delAttr = fl.bunny_path
-              ? `deleteBunnyObjectItem('${escapeRecHtml(fl.bunny_path)}', false, '${escapeRecHtml(fl.name)}')`
-              : `removeManualDriveFile(${fIdx})`;
+            const isImg = isDriveImageExt(ext) && Boolean(fl.bunny_path);
+            const previewUrl = isImg ? `/api/recursos/bunny/preview?path=${encodeURIComponent(fl.bunny_path)}` : '';
+            const menuHtml = buildDriveItemMenuHtml(`drv-grid-fil-${fIdx}`, {
+              isDir: false,
+              name: fl.name,
+              bunnyPath: fl.bunny_path || '',
+              manualFileIdx: fIdx
+            });
+            const thumbHtml = isImg
+              ? `<img src="${previewUrl}" alt="${escapeRecHtml(fl.name)}" class="pacha-drive-thumb-img" loading="lazy" />`
+              : `<div class="pacha-drive-doc-preview"><span style="font-size:32px; line-height:1;">${getDriveFileEmoji(ext)}</span><span class="pacha-drive-ext-badge ext-${escapeRecHtml(ext)}">${escapeRecHtml(ext.toUpperCase())}</span></div>`;
+
             return `
               <div class="pacha-drive-file-card">
                 <div class="pacha-drive-file-top">
-                  <span style="font-size:20px;">${getDriveFileEmoji(ext)}</span>
-                  <div style="display:flex; align-items:center; gap:6px;">
-                    <span class="pacha-drive-ext-badge ext-${escapeRecHtml(ext)}">${escapeRecHtml(ext.toUpperCase())}</span>
-                    <button type="button" class="pacha-drive-item-del" onclick="${delAttr}" title="Eliminar archivo">🗑️</button>
+                  <div class="pacha-drive-file-head-title" title="${escapeRecHtml(fl.name)}">
+                    <span style="font-size:15px; flex-shrink:0;">${getDriveFileEmoji(ext)}</span>
+                    <span class="pacha-drive-card-title">${escapeRecHtml(fl.name)}</span>
                   </div>
+                  ${menuHtml}
                 </div>
-                <div>
-                  <div class="pacha-drive-card-title" title="${escapeRecHtml(fl.name)}">${escapeRecHtml(fl.name)}</div>
-                  <div class="pacha-drive-card-sub">${escapeRecHtml(fl.size || '—')} ${fl.bunny_path ? '· ☁️ Nube' : ''}</div>
+                <div class="pacha-drive-thumb-box">
+                  ${thumbHtml}
+                </div>
+                <div class="pacha-drive-card-sub" style="display:flex; justify-content:space-between; align-items:center;">
+                  <span>${escapeRecHtml(fl.size || '—')}</span>
+                  <span>${fl.bunny_path ? '☁️ Nube' : 'Local'}</span>
                 </div>
               </div>
             `;
