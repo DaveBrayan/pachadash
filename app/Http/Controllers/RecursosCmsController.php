@@ -979,8 +979,8 @@ class RecursosCmsController extends Controller
         $validated = $request->validate([
             'product_slug' => ['required', 'string', 'max:180'],
             'file' => ['required', 'file', 'max:204800'],
-            'target_path' => ['nullable', 'string', 'max:450'],
-            'relative_path' => ['nullable', 'string', 'max:500'],
+            'target_path' => ['nullable', 'string', 'max:1000'],
+            'relative_path' => ['nullable', 'string', 'max:1500'],
             'product_id' => ['nullable', 'integer'],
             'skip_tree' => ['nullable', 'boolean'],
         ], [

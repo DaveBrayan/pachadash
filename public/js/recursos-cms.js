@@ -1372,48 +1372,105 @@
     return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(String(ext || '').toLowerCase());
   }
 
+  let pachaDriveMenuRegistry = {};
+  let pachaDriveOpenMenuId = null;
+
   window.closeAllPachaDriveMenus = function () {
-    document.querySelectorAll('.pacha-drive-menu-popover.is-open').forEach(el => el.classList.remove('is-open'));
+    pachaDriveOpenMenuId = null;
+    const portal = document.getElementById('pachaDriveFloatingMenu');
+    if (portal) portal.remove();
+    document.querySelectorAll('.is-menu-open').forEach(el => el.classList.remove('is-menu-open'));
   };
 
-  window.togglePachaDriveMenu = function (menuId) {
-    const target = document.getElementById(menuId);
-    if (!target) return;
-    const willOpen = !target.classList.contains('is-open');
+  window.togglePachaDriveMenu = function (menuId, btnEl) {
+    const actions = pachaDriveMenuRegistry[menuId];
+    if (!actions || !btnEl) return;
+
+    const alreadySame = pachaDriveOpenMenuId === menuId && Boolean(document.getElementById('pachaDriveFloatingMenu'));
     closeAllPachaDriveMenus();
-    if (willOpen) {
-      target.classList.add('is-open');
+    if (alreadySame) return;
+
+    pachaDriveOpenMenuId = menuId;
+    btnEl.closest('.pacha-drive-folder-card, .pacha-drive-file-card')?.classList.add('is-menu-open');
+
+    const menu = document.createElement('div');
+    menu.id = 'pachaDriveFloatingMenu';
+    menu.className = 'pacha-drive-menu-popover';
+
+    const renameBtn = document.createElement('button');
+    renameBtn.type = 'button';
+    renameBtn.className = 'pacha-drive-menu-item';
+    renameBtn.textContent = '✏️ Cambiar nombre';
+    renameBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeAllPachaDriveMenus();
+      actions.onRename();
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'pacha-drive-menu-item is-danger';
+    delBtn.textContent = '🗑️ Eliminar';
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeAllPachaDriveMenus();
+      actions.onDelete();
+    });
+
+    menu.appendChild(renameBtn);
+    menu.appendChild(delBtn);
+    document.body.appendChild(menu);
+
+    const rect = btnEl.getBoundingClientRect();
+    const mRect = menu.getBoundingClientRect();
+    let left = rect.right - mRect.width;
+    if (left < 8) left = 8;
+    if (left + mRect.width > window.innerWidth - 8) {
+      left = window.innerWidth - mRect.width - 8;
     }
+    let top = rect.bottom + 4;
+    if (top + mRect.height > window.innerHeight - 8) {
+      top = Math.max(8, rect.top - mRect.height - 4);
+    }
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
   };
 
   if (!window.__pachaDriveMenuOutsideBound) {
     window.__pachaDriveMenuOutsideBound = true;
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('.pacha-drive-menu-wrap')) {
+      if (!e.target.closest('#pachaDriveFloatingMenu') && !e.target.closest('.pacha-drive-dots-btn')) {
         closeAllPachaDriveMenus();
       }
+    });
+    window.addEventListener('scroll', () => closeAllPachaDriveMenus(), true);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeAllPachaDriveMenus();
     });
   }
 
   function buildDriveItemMenuHtml(menuId, opts) {
     const isDir = Boolean(opts.isDir);
-    const safeName = escapeRecHtml(opts.name || '');
-    const safePath = escapeRecHtml(opts.bunnyPath || '');
+    const name = opts.name || '';
+    const bunnyPath = opts.bunnyPath || '';
     const manualIdx = Number.isInteger(opts.manualFileIdx) ? opts.manualFileIdx : -1;
-    const renameCall = `event.stopPropagation(); closeAllPachaDriveMenus(); renameDriveObjectPrompt(${isDir ? 'true' : 'false'}, '${safePath}', '${safeName}', ${manualIdx})`;
-    const deleteCall = opts.bunnyPath
-      ? `event.stopPropagation(); closeAllPachaDriveMenus(); deleteBunnyObjectItem('${safePath}', ${isDir ? 'true' : 'false'}, '${safeName}')`
-      : isDir
-        ? `event.stopPropagation(); closeAllPachaDriveMenus(); removeManualDriveFolder('${safeName}')`
-        : `event.stopPropagation(); closeAllPachaDriveMenus(); removeManualDriveFile(${manualIdx})`;
+
+    pachaDriveMenuRegistry[menuId] = {
+      onRename: () => renameDriveObjectPrompt(isDir, bunnyPath, name, manualIdx),
+      onDelete: () => {
+        if (bunnyPath) {
+          deleteBunnyObjectItem(bunnyPath, isDir, name);
+        } else if (isDir) {
+          removeManualDriveFolder(name);
+        } else {
+          removeManualDriveFile(manualIdx);
+        }
+      }
+    };
 
     return `
       <div class="pacha-drive-menu-wrap">
-        <button type="button" class="pacha-drive-dots-btn" onclick="event.stopPropagation(); togglePachaDriveMenu('${menuId}')" title="Opciones">⋮</button>
-        <div class="pacha-drive-menu-popover" id="${menuId}">
-          <button type="button" class="pacha-drive-menu-item" onclick="${renameCall}">✏️ Cambiar nombre</button>
-          <button type="button" class="pacha-drive-menu-item is-danger" onclick="${deleteCall}">🗑️ Eliminar</button>
-        </div>
+        <button type="button" class="pacha-drive-dots-btn" onclick="event.stopPropagation(); togglePachaDriveMenu('${menuId}', this)" title="Opciones">⋮</button>
       </div>
     `;
   }
@@ -1491,6 +1548,8 @@
   };
 
   function renderRecFoldersList() {
+    closeAllPachaDriveMenus();
+    pachaDriveMenuRegistry = {};
     updateBunnyToolbarStatusUI();
     const box = document.getElementById('recProdFoldersList');
     if (!box) return;
@@ -1936,7 +1995,7 @@
     }
 
     let uploaded = 0;
-    let lastError = '';
+    const failedFiles = [];
 
     for (let i = 0; i < validEntries.length; i++) {
       const { file, relativePath } = validEntries[i];
@@ -1945,31 +2004,44 @@
       if (progPct) progPct.textContent = `${pct}%`;
       if (progBar) progBar.style.width = `${pct}%`;
 
-      const fd = new FormData();
-      fd.append('product_slug', slug);
-      if (prodId) fd.append('product_id', prodId);
-      if (targetDir) fd.append('target_path', targetDir);
-      if (relativePath) fd.append('relative_path', relativePath);
-      fd.append('skip_tree', i < validEntries.length - 1 ? '1' : '0');
-      fd.append('file', file);
+      let fileOk = false;
+      let fileErr = '';
 
-      try {
-        const res = await fetch('/api/recursos/bunny/upload', {
-          method: 'POST',
-          headers: { 'X-CSRF-TOKEN': csrfToken(), 'Accept': 'application/json' },
-          body: fd
-        });
-        const data = await res.json();
-        if (res.ok && data.status === 'success') {
-          uploaded += 1;
-          if (Array.isArray(data.folders)) {
-            recWizardFolders = data.folders.map(cloneRecFolderNode).filter(Boolean);
+      for (let attempt = 0; attempt < 2 && !fileOk; attempt++) {
+        const fd = new FormData();
+        fd.append('product_slug', slug);
+        if (prodId) fd.append('product_id', prodId);
+        if (targetDir) fd.append('target_path', targetDir);
+        if (relativePath) fd.append('relative_path', relativePath);
+        fd.append('skip_tree', '1');
+        fd.append('file', file);
+
+        try {
+          const res = await fetch('/api/recursos/bunny/upload', {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrfToken(), 'Accept': 'application/json' },
+            body: fd
+          });
+          const rawText = await res.text();
+          let data = {};
+          try { data = JSON.parse(rawText); } catch (parseErr) {}
+
+          if (res.ok && data.status === 'success') {
+            fileOk = true;
+            uploaded += 1;
+          } else {
+            fileErr = data.message || (data.errors && Object.values(data.errors).flat()[0]) || `HTTP ${res.status}`;
+            if (res.status < 500 && res.status !== 429) {
+              break;
+            }
           }
-        } else {
-          lastError = data.message || `Error subiendo ${file.name}`;
+        } catch (err) {
+          fileErr = 'Error de red';
         }
-      } catch (err) {
-        lastError = `Error de red subiendo ${file.name}`;
+      }
+
+      if (!fileOk) {
+        failedFiles.push(`${relativePath || file.name} (${fileErr || 'error'})`);
       }
     }
 
@@ -1985,15 +2057,18 @@
       if (progBar) progBar.style.width = '0%';
     }, 600);
 
-    if ((uploaded > 0 || emptyDirs.length > 0) && !lastError) {
+    if ((uploaded > 0 || emptyDirs.length > 0) && !failedFiles.length) {
       notifyRec(
         uploaded > 0 ? `Se subieron ${uploaded} archivo(s) al Drive.` : 'Carpeta(s) creadas en el Drive.',
         'success'
       );
-    } else if (uploaded > 0 && lastError) {
-      alertRecError('Subida Parcial', `Se subieron ${uploaded} archivo(s), con un error: ${lastError}`);
-    } else if (lastError) {
-      alertRecError('Error de Subida', lastError);
+    } else if (uploaded > 0 && failedFiles.length) {
+      alertRecError(
+        'Subida Parcial',
+        `Se subieron ${uploaded} archivo(s), pero ${failedFiles.length} fallaron: ${failedFiles.slice(0, 3).join(', ')}`
+      );
+    } else if (failedFiles.length) {
+      alertRecError('Error de Subida', `No se pudo subir: ${failedFiles.slice(0, 3).join(', ')}`);
     }
   }
 
@@ -2007,44 +2082,51 @@
     await uploadEntriesBatchToBunny(entries, [], recBunnyState.targetPath);
   };
 
-  function readDirectoryEntryAsync(dirEntry, basePath = '') {
+  function readAllDirectoryEntriesSyncLoop(dirEntry) {
     return new Promise((resolve) => {
       const reader = dirEntry.createReader();
-      const collectedFiles = [];
-      const collectedEmptyDirs = [];
-      let hadAnyChild = false;
-
-      const readBatch = () => {
-        reader.readEntries(async (batch) => {
-          if (!batch.length) {
-            if (!hadAnyChild && basePath) {
-              collectedEmptyDirs.push(basePath);
-            }
-            resolve({ files: collectedFiles, emptyDirs: collectedEmptyDirs });
+      const allEntries = [];
+      const readNext = () => {
+        reader.readEntries((batch) => {
+          if (!batch || !batch.length) {
+            resolve(allEntries);
             return;
           }
-          hadAnyChild = true;
-          for (const entry of batch) {
-            const rel = basePath ? `${basePath}/${entry.name}` : entry.name;
-            if (entry.isDirectory) {
-              const sub = await readDirectoryEntryAsync(entry, rel);
-              collectedFiles.push(...sub.files);
-              collectedEmptyDirs.push(...sub.emptyDirs);
-            } else if (entry.isFile) {
-              await new Promise((resFile) => {
-                entry.file((fileObj) => {
-                  collectedFiles.push({ file: fileObj, relativePath: rel });
-                  resFile();
-                }, () => resFile());
-              });
-            }
-          }
-          readBatch();
-        }, () => resolve({ files: collectedFiles, emptyDirs: collectedEmptyDirs }));
+          allEntries.push(...batch);
+          readNext();
+        }, () => resolve(allEntries));
       };
-
-      readBatch();
+      readNext();
     });
+  }
+
+  async function readDirectoryEntryAsync(dirEntry, basePath = '') {
+    const collectedFiles = [];
+    const collectedEmptyDirs = [];
+    const children = await readAllDirectoryEntriesSyncLoop(dirEntry);
+
+    if (!children.length && basePath) {
+      collectedEmptyDirs.push(basePath);
+      return { files: collectedFiles, emptyDirs: collectedEmptyDirs };
+    }
+
+    for (const entry of children) {
+      const rel = basePath ? `${basePath}/${entry.name}` : entry.name;
+      if (entry.isDirectory) {
+        const sub = await readDirectoryEntryAsync(entry, rel);
+        collectedFiles.push(...sub.files);
+        collectedEmptyDirs.push(...sub.emptyDirs);
+      } else if (entry.isFile) {
+        await new Promise((resFile) => {
+          entry.file((fileObj) => {
+            collectedFiles.push({ file: fileObj, relativePath: rel });
+            resFile();
+          }, () => resFile());
+        });
+      }
+    }
+
+    return { files: collectedFiles, emptyDirs: collectedEmptyDirs };
   }
 
   window.handlePachaDriveDragOver = function (e) {
@@ -2079,14 +2161,22 @@
     const dt = e.dataTransfer;
     if (!dt) return;
 
+    // Capturar síncronamente todas las entradas ANTES de cualquier await (Chrome limpia DataTransfer tras el primer await)
+    const rootEntries = [];
+    const items = Array.from(dt.items || []);
+    for (const item of items) {
+      if (typeof item.webkitGetAsEntry === 'function') {
+        const entry = item.webkitGetAsEntry();
+        if (entry) rootEntries.push(entry);
+      }
+    }
+    const fallbackFiles = Array.from(dt.files || []);
+
     const entries = [];
     const emptyDirs = [];
-    const items = Array.from(dt.items || []);
 
-    if (items.length && typeof items[0].webkitGetAsEntry === 'function') {
-      for (const item of items) {
-        const entry = item.webkitGetAsEntry();
-        if (!entry) continue;
+    if (rootEntries.length) {
+      for (const entry of rootEntries) {
         if (entry.isDirectory) {
           const sub = await readDirectoryEntryAsync(entry, entry.name);
           entries.push(...sub.files);
@@ -2101,7 +2191,7 @@
         }
       }
     } else {
-      Array.from(dt.files || []).forEach(fileObj => {
+      fallbackFiles.forEach(fileObj => {
         entries.push({ file: fileObj, relativePath: '' });
       });
     }

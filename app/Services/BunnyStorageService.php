@@ -417,7 +417,7 @@ class BunnyStorageService
 
     protected function copyDirectoryRecursive(string $sourceDir, string $destDir, array $cfg, int $depth): array
     {
-        if ($depth > 6) {
+        if ($depth > 15) {
             return ['ok' => true];
         }
 
@@ -513,7 +513,7 @@ class BunnyStorageService
 
     protected function crawlDirectory(string $remotePath, array $cfg, int $depth): array
     {
-        if ($depth > 6) {
+        if ($depth > 15) {
             return ['folders' => [], 'files' => []];
         }
 

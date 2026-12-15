@@ -525,8 +525,18 @@ class RecursosCmsTest extends TestCase
                 ['ObjectName' => '01. Matrices', 'IsDirectory' => true, 'LastChanged' => '2026-12-12T10:00:00'],
             ], 200),
             'https://storage.bunnycdn.com/pachabol-drive/PachaDash/pack-bunny-cloud-test/01.%20Matrices/' => Http::response([
+                ['ObjectName' => 'SubA', 'IsDirectory' => true, 'LastChanged' => '2026-12-12T10:00:00'],
+                ['ObjectName' => 'SubB', 'IsDirectory' => true, 'LastChanged' => '2026-12-12T10:00:00'],
                 ['ObjectName' => 'Matriz_IPERC.xlsx', 'IsDirectory' => false, 'Length' => 2048, 'LastChanged' => '2026-12-12T10:01:00'],
             ], 200),
+            'https://storage.bunnycdn.com/pachabol-drive/PachaDash/pack-bunny-cloud-test/01.%20Matrices/SubA/' => Http::response([
+                ['ObjectName' => 'Anexo1.pdf', 'IsDirectory' => false, 'Length' => 1024, 'LastChanged' => '2026-12-12T10:02:00'],
+            ], 200),
+            'https://storage.bunnycdn.com/pachabol-drive/PachaDash/pack-bunny-cloud-test/01.%20Matrices/SubB/' => Http::response([
+                ['ObjectName' => 'Planilla2.xlsx', 'IsDirectory' => false, 'Length' => 1536, 'LastChanged' => '2026-12-12T10:02:00'],
+            ], 200),
+            'https://storage.bunnycdn.com/pachabol-drive/PachaDash/pack-bunny-cloud-test/01.%20Matrices/SubA/Anexo1.pdf' => Http::response('PDF_SUB_1', 201),
+            'https://storage.bunnycdn.com/pachabol-drive/PachaDash/pack-bunny-cloud-test/01.%20Matrices/SubB/Planilla2.xlsx' => Http::response('XLSX_SUB_2', 201),
             'https://storage.bunnycdn.com/pachabol-drive/PachaDash/pack-bunny-cloud-test/01.%20Matrices/Matriz_IPERC.xlsx' => Http::response('EXCEL_CONTENT_XYZ', 201),
             'https://storage.bunnycdn.com/pachabol-drive/PachaDash/pack-bunny-cloud-test/01.%20Matrices/Matriz_Final.xlsx' => Http::response('', 201),
             'https://storage.bunnycdn.com/pachabol-drive/PachaDash/pack-bunny-cloud-test/01.%20Matrices/Logo.png' => Http::response('PNG_FAKE_BYTES', 200, ['Content-Type' => 'image/png']),
@@ -557,6 +567,31 @@ class RecursosCmsTest extends TestCase
         // Verificar que se guardó en DB el árbol real
         $product = \App\Models\RecursosProduct::findOrFail($productId);
         $this->assertSame('PachaDash/pack-bunny-cloud-test/01. Matrices/Matriz_IPERC.xlsx', $product->folders[0]['files'][0]['bunny_path']);
+
+        // Subir múltiples archivos en subcarpetas anidadas (skip_tree=1 + sync al final)
+        $this->actingAs($admin)->post('/api/recursos/bunny/upload', [
+            'product_slug' => 'pack-bunny-cloud-test',
+            'product_id' => $productId,
+            'target_path' => 'PachaDash/pack-bunny-cloud-test',
+            'relative_path' => '01. Matrices/SubA/Anexo1.pdf',
+            'skip_tree' => '1',
+            'file' => UploadedFile::fake()->createWithContent('Anexo1.pdf', 'PDF_SUB_1'),
+        ])->assertStatus(200)->assertJson(['status' => 'success']);
+
+        $this->actingAs($admin)->post('/api/recursos/bunny/upload', [
+            'product_slug' => 'pack-bunny-cloud-test',
+            'product_id' => $productId,
+            'target_path' => 'PachaDash/pack-bunny-cloud-test',
+            'relative_path' => '01. Matrices/SubB/Planilla2.xlsx',
+            'skip_tree' => '1',
+            'file' => UploadedFile::fake()->createWithContent('Planilla2.xlsx', 'XLSX_SUB_2'),
+        ])->assertStatus(200)->assertJson(['status' => 'success']);
+
+        $this->actingAs($admin)
+            ->getJson('/api/recursos/bunny/tree?product_slug=pack-bunny-cloud-test&product_id=' . $productId)
+            ->assertStatus(200)
+            ->assertJsonPath('folders.0.folders.0.name', 'SubA')
+            ->assertJsonPath('folders.0.folders.1.name', 'SubB');
 
         // Vista previa privada de miniatura en CMS
         $this->actingAs($admin)
