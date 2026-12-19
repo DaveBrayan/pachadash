@@ -258,6 +258,9 @@ function collectAjustesPayload() {
     bunny_api_key: document.getElementById('set_bunny_api_key')?.value || '',
     bunny_storage_host: document.getElementById('set_bunny_storage_host')?.value || 'https://storage.bunnycdn.com',
     bunny_base_path: document.getElementById('set_bunny_base_path')?.value || 'PachaDash',
+    bunny_cdn_url: document.getElementById('set_bunny_cdn_url')?.value || '',
+    bunny_cdn_token_key: document.getElementById('set_bunny_cdn_token_key')?.value || '',
+    bunny_cdn_token_ttl: Number(document.getElementById('set_bunny_cdn_token_ttl')?.value || 3600),
 
     libelula_enabled: getSwitchState('sw_libelula_enabled'),
     libelula_environment: document.getElementById('set_libelula_environment')?.value || 'sandbox',
@@ -370,6 +373,19 @@ function refreshSecretHints(settings) {
     bunnyGeneralBadge.textContent = activeBunny
       ? `✓ Activo (${settings.bunny_storage_zone || 'pachabol-drive'})`
       : 'Pendiente de configurar';
+  }
+
+  const cdnTokenHint = document.getElementById('bunnyCdnTokenSavedHint');
+  const cdnTokenInp = document.getElementById('set_bunny_cdn_token_key');
+  if (cdnTokenInp) cdnTokenInp.value = '';
+  if (settings.has_bunny_cdn_token_key) {
+    if (cdnTokenHint) {
+      cdnTokenHint.style.display = 'inline-flex';
+      cdnTokenHint.textContent = `🔒 Token Key guardada en BD (${settings.bunny_cdn_token_key_masked})`;
+    }
+    if (cdnTokenInp) {
+      cdnTokenInp.placeholder = `Guardada en BD (${settings.bunny_cdn_token_key_masked}) — deja vacío para mantener`;
+    }
   }
 
   const paypalBadge = document.getElementById('paypalStatusBadge');

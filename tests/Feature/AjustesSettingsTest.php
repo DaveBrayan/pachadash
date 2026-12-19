@@ -114,6 +114,9 @@ class AjustesSettingsTest extends TestCase
             'bunny_api_key' => 'bunny-rw-secret-2026',
             'bunny_storage_host' => 'https://storage.bunnycdn.com',
             'bunny_base_path' => 'PachaDash',
+            'bunny_cdn_url' => 'https://descargas.pachabol.com',
+            'bunny_cdn_token_key' => 'cdn-token-secret-2026',
+            'bunny_cdn_token_ttl' => 7200,
         ];
 
         $res = $this->postJson('/api/ajustes/save', $payload);
@@ -125,6 +128,9 @@ class AjustesSettingsTest extends TestCase
             ->assertJsonPath('settings.bunny_enabled', true)
             ->assertJsonPath('settings.has_bunny_api_key', true)
             ->assertJsonPath('settings.bunny_storage_zone', 'pachabol-drive')
+            ->assertJsonPath('settings.bunny_cdn_url', 'https://descargas.pachabol.com')
+            ->assertJsonPath('settings.has_bunny_cdn_token_key', true)
+            ->assertJsonPath('settings.bunny_cdn_token_ttl', 7200)
             ->assertJsonPath('settings.has_mail_password', true)
             ->assertJsonPath('settings.libelula_enabled', true)
             ->assertJsonPath('settings.default_currency', 'USD')
@@ -139,6 +145,9 @@ class AjustesSettingsTest extends TestCase
         $this->assertSame('pachabol-drive', SystemSetting::getValue('bunny_storage_zone'));
         $this->assertSame('bunny-rw-secret-2026', SystemSetting::getValue('bunny_api_key'));
         $this->assertSame('PachaDash', SystemSetting::getValue('bunny_base_path'));
+        $this->assertSame('https://descargas.pachabol.com', SystemSetting::getValue('bunny_cdn_url'));
+        $this->assertSame('cdn-token-secret-2026', SystemSetting::getValue('bunny_cdn_token_key'));
+        $this->assertSame('7200', SystemSetting::getValue('bunny_cdn_token_ttl'));
         $this->assertSame('USD', SystemSetting::getValue('default_currency'));
         $this->assertSame('1', SystemSetting::getValue('currency_bob_enabled'));
         $this->assertSame('1', SystemSetting::getValue('currency_usd_enabled'));
@@ -159,6 +168,7 @@ class AjustesSettingsTest extends TestCase
         $payload['libelula_appkey'] = '';
         $payload['paypal_client_secret'] = '';
         $payload['bunny_api_key'] = '';
+        $payload['bunny_cdn_token_key'] = '';
         $payload['mail_password'] = '';
         $payload['usd_exchange_rate'] = '7,25';
         $this->postJson('/api/ajustes/save', $payload)
@@ -168,6 +178,7 @@ class AjustesSettingsTest extends TestCase
         $this->actingAs(User::factory()->create())->get('/ajustes')->assertStatus(200)->assertSee('value="7.25"', false);
         $this->assertSame('588e5e10-d794-4910-91d2-b3952b54df4d', SystemSetting::getValue('libelula_appkey'));
         $this->assertSame('bunny-rw-secret-2026', SystemSetting::getValue('bunny_api_key'));
+        $this->assertSame('cdn-token-secret-2026', SystemSetting::getValue('bunny_cdn_token_key'));
         $this->assertSame('pp-secret-xyz-2026', SystemSetting::getValue('paypal_client_secret'));
         $this->assertSame('secreto-smtp-2026', SystemSetting::getValue('mail_password'));
 

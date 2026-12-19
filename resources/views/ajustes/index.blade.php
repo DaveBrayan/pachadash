@@ -844,6 +844,52 @@
               <input type="text" id="set_bunny_base_path" value="{{ $settings['bunny_base_path'] ?? 'PachaDash' }}" placeholder="PachaDash" />
             </div>
           </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>URL de Pull Zone / CDN (Descarga Rápida 150+ Mbps)</b>
+              <small>Tu subdominio CNAME (ej. <code>https://descargas.pachabol.com</code>) o URL <code>*.b-cdn.net</code> conectada a <code>pachabol-drive</code>. Déjalo vacío para usar solo cPanel.</small>
+            </div>
+            <div class="setting-input-col">
+              <input type="url" id="set_bunny_cdn_url" value="{{ $settings['bunny_cdn_url'] ?? '' }}" placeholder="https://descargas.pachabol.com" />
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Token Authentication Key (Seguridad CDN)</b>
+              <small>En Bunny → Pull Zone → <strong>Security → Token Authentication → Key</strong>. Firma cada descarga con caducidad automática (en BD, sin .env).</small>
+            </div>
+            <div class="setting-input-col">
+              <div class="smtp-password-wrap">
+                <input type="password" id="set_bunny_cdn_token_key" placeholder="{{ !empty($settings['has_bunny_cdn_token_key']) ? 'Guardada en BD (' . ($settings['bunny_cdn_token_key_masked'] ?? '••••') . ') — deja vacío para mantener' : 'Pega la Token Authentication Key de tu Pull Zone' }}" autocomplete="new-password" />
+                <button type="button" class="smtp-eye-btn" onclick="toggleSecretInput(this, 'set_bunny_cdn_token_key')" title="Mostrar u ocultar Token Key">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+              @if(!empty($settings['has_bunny_cdn_token_key']))
+                <span class="setting-secret-hint" id="bunnyCdnTokenSavedHint">🔒 Token Key guardada en BD ({{ $settings['bunny_cdn_token_key_masked'] }})</span>
+              @else
+                <span class="setting-secret-hint" id="bunnyCdnTokenSavedHint" style="display:none;"></span>
+              @endif
+            </div>
+          </div>
+
+          <div class="setting-form-row">
+            <div class="setting-label-col">
+              <b>Vigencia de Enlaces Firmados CDN</b>
+              <small>Tiempo máximo que el enlace temporal de descarga permanece activo por cliente</small>
+            </div>
+            <div class="setting-input-col">
+              @php($bunnyTtl = (int) ($settings['bunny_cdn_token_ttl'] ?? 3600))
+              <select id="set_bunny_cdn_token_ttl">
+                <option value="900" {{ $bunnyTtl === 900 ? 'selected' : '' }}>15 minutos (Máxima seguridad)</option>
+                <option value="3600" {{ $bunnyTtl === 3600 ? 'selected' : '' }}>1 hora (Recomendado para packs 1–10 GB)</option>
+                <option value="21600" {{ $bunnyTtl === 21600 ? 'selected' : '' }}>6 horas (Conexiones lentas)</option>
+                <option value="86400" {{ $bunnyTtl === 86400 ? 'selected' : '' }}>24 horas</option>
+              </select>
+            </div>
+          </div>
         </div>
       </section>
     </form>

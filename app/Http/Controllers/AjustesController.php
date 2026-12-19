@@ -66,6 +66,9 @@ class AjustesController extends Controller
             'bunny_api_key' => ['nullable', 'string', 'max:255'],
             'bunny_storage_host' => ['nullable', 'url', 'max:255'],
             'bunny_base_path' => ['nullable', 'string', 'max:190'],
+            'bunny_cdn_url' => ['nullable', 'url', 'max:255'],
+            'bunny_cdn_token_key' => ['nullable', 'string', 'max:255'],
+            'bunny_cdn_token_ttl' => ['nullable', 'integer', 'min:60', 'max:86400'],
 
             'libelula_enabled' => ['nullable', 'boolean'],
             'libelula_environment' => ['required', 'string', 'in:sandbox,production'],
@@ -154,6 +157,9 @@ class AjustesController extends Controller
         $bunnyHost = trim((string) ($validated['bunny_storage_host'] ?? ''));
         $bunnyHost = $bunnyHost !== '' ? rtrim($bunnyHost, '/') : BunnyStorageService::DEFAULT_HOST;
         $bunnyBase = trim(str_replace(['\\', '..'], ['/', ''], (string) ($validated['bunny_base_path'] ?? 'PachaDash')), '/');
+        $bunnyCdnUrl = trim((string) ($validated['bunny_cdn_url'] ?? ''));
+        $bunnyCdnUrl = $bunnyCdnUrl !== '' ? rtrim($bunnyCdnUrl, '/') : '';
+        $bunnyCdnTtl = max(60, min(86400, (int) ($validated['bunny_cdn_token_ttl'] ?? 3600)));
 
         SystemSetting::setMany('storage_bunny', [
             'bunny_enabled' => $request->boolean('bunny_enabled') ? '1' : '0',
@@ -161,7 +167,10 @@ class AjustesController extends Controller
             'bunny_api_key' => trim((string) ($validated['bunny_api_key'] ?? '')),
             'bunny_storage_host' => $bunnyHost,
             'bunny_base_path' => $bunnyBase,
-        ], ['bunny_api_key']);
+            'bunny_cdn_url' => $bunnyCdnUrl,
+            'bunny_cdn_token_key' => trim((string) ($validated['bunny_cdn_token_key'] ?? '')),
+            'bunny_cdn_token_ttl' => (string) $bunnyCdnTtl,
+        ], ['bunny_api_key', 'bunny_cdn_token_key']);
 
         $systemsInput = $request->input('libelula_systems');
         $normalizedSystems = [];
@@ -421,6 +430,7 @@ class AjustesController extends Controller
         $appkeyRaw = (string) ($flat['libelula_appkey'] ?? '');
         $paypalSecretRaw = (string) ($flat['paypal_client_secret'] ?? '');
         $bunnyApiKeyRaw = (string) ($flat['bunny_api_key'] ?? '');
+        $bunnyCdnTokenRaw = (string) ($flat['bunny_cdn_token_key'] ?? '');
         $mailPassRaw = (string) ($flat['mail_password'] ?? '');
         $apiRaw = (string) ($flat['pachalab_api_key'] ?? '');
 
@@ -462,6 +472,10 @@ class AjustesController extends Controller
             'bunny_api_key_masked' => SystemSetting::maskSecret($bunnyApiKeyRaw),
             'bunny_storage_host' => $flat['bunny_storage_host'] ?? BunnyStorageService::DEFAULT_HOST,
             'bunny_base_path' => $flat['bunny_base_path'] ?? 'PachaDash',
+            'bunny_cdn_url' => $flat['bunny_cdn_url'] ?? '',
+            'has_bunny_cdn_token_key' => trim($bunnyCdnTokenRaw) !== '',
+            'bunny_cdn_token_key_masked' => SystemSetting::maskSecret($bunnyCdnTokenRaw),
+            'bunny_cdn_token_ttl' => (int) ($flat['bunny_cdn_token_ttl'] ?? 3600),
 
             'libelula_enabled' => ($flat['libelula_enabled'] ?? '0') === '1',
             'libelula_environment' => $flat['libelula_environment'] ?? 'sandbox',

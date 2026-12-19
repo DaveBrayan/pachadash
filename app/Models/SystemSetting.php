@@ -46,6 +46,9 @@ class SystemSetting extends Model
                 'bunny_api_key' => '',
                 'bunny_storage_host' => 'https://storage.bunnycdn.com',
                 'bunny_base_path' => 'PachaDash',
+                'bunny_cdn_url' => '',
+                'bunny_cdn_token_key' => '',
+                'bunny_cdn_token_ttl' => '3600',
             ],
             'payments_libelula' => [
                 'libelula_enabled' => '0',
@@ -105,6 +108,7 @@ class SystemSetting extends Model
             'libelula_appkey',
             'paypal_client_secret',
             'bunny_api_key',
+            'bunny_cdn_token_key',
             'mail_password',
         ];
     }
