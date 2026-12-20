@@ -77,6 +77,7 @@
   const REC_SVG_EXT = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
   const REC_SVG_CHECK = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
   const REC_SVG_DOWNLOAD = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+  const REC_SVG_PACKAGE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>';
 
   let recSalesCache = [];
   let recClientsCache = [];
@@ -3199,10 +3200,15 @@
           tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:26px; color:var(--muted);">No hay clientes registrados en Recursos todavía.</td></tr>';
         } else {
           tbody.innerHTML = recClientsCache.map(c => {
-            const titles = Array.isArray(c.purchased_titles) ? c.purchased_titles : [];
-            const titlesLine = titles.length
-              ? `<div style="font-size:11px; color:var(--ink-secondary); margin-top:3px;">${escapeRecHtml(titles.slice(0, 2).join(', '))}${titles.length > 2 ? ` +${titles.length - 2} más` : ''}</div>`
-              : '<div style="font-size:11px; color:var(--muted); margin-top:3px;">Sin packs confirmados</div>';
+            const purchasedTitles = Array.isArray(c.purchased_titles) ? c.purchased_titles : [];
+            const assignedTitles = Array.isArray(c.assigned_titles) ? c.assigned_titles : [];
+            const allTitles = Array.from(new Set([...purchasedTitles, ...assignedTitles]));
+            const titlesLine = allTitles.length
+              ? `<div style="font-size:11px; color:var(--ink-secondary); margin-top:3px;">${escapeRecHtml(allTitles.slice(0, 2).join(', '))}${allTitles.length > 2 ? ` +${allTitles.length - 2} más` : ''}</div>`
+              : '<div style="font-size:11px; color:var(--muted); margin-top:3px;">Sin recursos activos</div>';
+            const assignedBadge = assignedTitles.length
+              ? `<span style="display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:700; background:#e0f2fe; color:#0369a1;">+${assignedTitles.length} asignado(s)</span>`
+              : '';
             const createdStr = c.created_at ? String(c.created_at).slice(0, 10) : '';
 
             return `
@@ -3221,11 +3227,12 @@
                 </td>
                 <td><span class="rec-cat-theme-pill">${escapeRecHtml(c.nit ? (c.nit + (c.doc_complement ? '-' + c.doc_complement : '')) : 'S/N')}</span></td>
                 <td>
-                  <div><strong style="color:#168d08;">${c.paid_orders_count || 0} compra(s)</strong> · Bs. ${Number(c.total_spent_bob || 0).toFixed(2)}</div>
+                  <div><strong style="color:#168d08;">${c.paid_orders_count || 0} compra(s)</strong> · Bs. ${Number(c.total_spent_bob || 0).toFixed(2)}${assignedBadge}</div>
                   ${titlesLine}
                 </td>
                 <td style="text-align:right; white-space:nowrap;">
                   <div class="actions-buttons-cell">
+                    <button type="button" class="btn-pacha-cms btn-pacha-outline" style="padding:5px 10px; font-size:11.5px; border-radius:8px; display:inline-flex; align-items:center; gap:5px;" title="Asignar recurso sin compra" onclick="assignRecursosToClient(${c.id})">${REC_SVG_PACKAGE} Asignar recurso</button>
                     <button type="button" class="btn-action-icon" title="Ver todos los datos del cliente" onclick="viewRecursosClientDetail(${c.id})">${REC_SVG_EYE}</button>
                     <button type="button" class="btn-action-icon btn-action-reset" title="Restablecer contraseña" onclick="resetRecursosClientPassword(${c.id})">${REC_SVG_KEY}</button>
                     <button type="button" class="btn-action-icon btn-action-delete" title="Eliminar cliente" onclick="deleteRecursosClient(${c.id})">${REC_SVG_TRASH}</button>
@@ -3249,6 +3256,9 @@
     const packs = (c.purchased_titles || []).length
       ? c.purchased_titles.map(t => `<li>${escapeRecHtml(t)}</li>`).join('')
       : '<li>Ninguno todavía</li>';
+    const assignedPacks = (c.assigned_titles || []).length
+      ? c.assigned_titles.map(t => `<li>${escapeRecHtml(t)} <span style="color:#0369a1; font-size:11px; font-weight:700;">(Asignado por Admin)</span></li>`).join('')
+      : '<li>Ninguno asignado</li>';
 
     Swal.fire({
       title: `Ficha del Cliente`,
@@ -3262,7 +3272,9 @@
           <p><strong>CI / NIT:</strong> ${escapeRecHtml(c.nit ? (c.nit + (c.doc_complement ? '-' + c.doc_complement : '')) : 'Sin registrar')}</p>
           <p><strong>Total Compras:</strong> ${c.paid_orders_count || 0} (Bs. ${Number(c.total_spent_bob || 0).toFixed(2)})</p>
           <p style="margin-bottom:5px;"><strong>Recursos comprados:</strong></p>
-          <ul style="margin:0; padding-left:18px;">${packs}</ul>
+          <ul style="margin:0 0 8px; padding-left:18px;">${packs}</ul>
+          <p style="margin-bottom:5px;"><strong>Recursos asignados directamente:</strong></p>
+          <ul style="margin:0; padding-left:18px;">${assignedPacks}</ul>
         </div>
       `,
       confirmButtonText: 'Cerrar',
@@ -3275,6 +3287,198 @@
       },
       buttonsStyling: false
     });
+  };
+
+  window.assignRecursosToClient = async function (id) {
+    const c = recClientsCache.find(item => Number(item.id) === Number(id));
+    if (!c || typeof Swal === 'undefined') return;
+
+    let products = [];
+    try {
+      const res = await fetch('/api/recursos/products');
+      const data = await res.json();
+      products = Array.isArray(data.products) ? data.products : [];
+    } catch (e) {
+      alertRecError('Error', 'No se pudo cargar el catálogo de recursos.');
+      return;
+    }
+
+    if (!products.length) {
+      alertRecError('Sin Recursos', 'No existen recursos creados todavía en Recursos Pachabol.');
+      return;
+    }
+
+    let purchasedSlugs = Array.isArray(c.purchased_slugs) ? [...c.purchased_slugs] : [];
+    let assignedSlugs = Array.isArray(c.assigned_slugs) ? [...c.assigned_slugs] : [];
+    const selectedSlugs = new Set();
+
+    function renderAssignRows(filterText = '') {
+      const listEl = document.getElementById('recAssignProductsList');
+      const countEl = document.getElementById('recAssignSelectedCount');
+      if (!listEl) return;
+
+      const needle = String(filterText || '').trim().toLowerCase();
+      const filtered = products.filter(p => {
+        if (!needle) return true;
+        const hay = `${p.title || ''} ${p.category_label || ''} ${p.slug || ''}`.toLowerCase();
+        return hay.includes(needle);
+      });
+
+      if (!filtered.length) {
+        listEl.innerHTML = '<div style="padding:18px; text-align:center; color:#64748b; font-size:12.5px;">No se encontraron recursos con ese filtro.</div>';
+      } else {
+        listEl.innerHTML = filtered.map(p => {
+          const slug = String(p.slug || '');
+          const isPurchased = purchasedSlugs.includes(slug);
+          const isAssigned = !isPurchased && assignedSlugs.includes(slug);
+          const isOwned = isPurchased || isAssigned;
+          const isChecked = isOwned || selectedSlugs.has(slug);
+          const priceLabel = Number(p.price_bob || 0) > 0 ? `Bs. ${Number(p.price_bob).toFixed(2)}` : 'Gratis';
+
+          return `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border:1px solid ${isOwned ? '#bbf7d0' : '#e2e8f0'}; background:${isOwned ? '#f0fdf4' : '#ffffff'}; border-radius:10px;">
+              <label style="display:flex; align-items:flex-start; gap:10px; flex:1; min-width:0; cursor:${isOwned ? 'default' : 'pointer'}; margin:0;">
+                <input type="checkbox"
+                       class="rec-assign-prod-chk"
+                       data-slug="${escapeRecHtml(slug)}"
+                       ${isChecked ? 'checked' : ''}
+                       ${isOwned ? 'disabled' : ''}
+                       style="margin-top:3px; width:16px; height:16px; accent-color:#06454a;" />
+                <div style="min-width:0;">
+                  <div style="font-size:13px; font-weight:700; color:#0f172a; line-height:1.3;">${escapeRecHtml(p.title)}</div>
+                  <div style="font-size:11.5px; color:#64748b; margin-top:2px;">
+                    <span>${escapeRecHtml(p.category_label || 'Recurso')}</span> · <span>${escapeRecHtml(priceLabel)}</span>
+                    ${!p.is_active ? ' · <span style="color:#b45309; font-weight:600;">Oculto en tienda</span>' : ''}
+                  </div>
+                </div>
+              </label>
+              <div style="flex-shrink:0; display:flex; align-items:center; gap:6px;">
+                ${isPurchased ? '<span style="padding:3px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#dcfce7; color:#166534;">✓ Comprado</span>' : ''}
+                ${isAssigned ? `
+                  <span style="padding:3px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#e0f2fe; color:#0369a1;">Asignado</span>
+                  <button type="button" class="rec-revoke-assigned-btn" data-slug="${escapeRecHtml(slug)}" title="Quitar asignación" style="border:1px solid #fecaca; background:#fef2f2; color:#b91c1c; font-size:11px; font-weight:700; padding:3px 8px; border-radius:8px; cursor:pointer;">Quitar</button>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (countEl) {
+        countEl.textContent = `${selectedSlugs.size} recurso(s) nuevo(s) seleccionado(s)`;
+      }
+
+      listEl.querySelectorAll('.rec-assign-prod-chk:not(:disabled)').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const slug = chk.getAttribute('data-slug');
+          if (!slug) return;
+          if (chk.checked) selectedSlugs.add(slug);
+          else selectedSlugs.delete(slug);
+          if (countEl) {
+            countEl.textContent = `${selectedSlugs.size} recurso(s) nuevo(s) seleccionado(s)`;
+          }
+        });
+      });
+
+      listEl.querySelectorAll('.rec-revoke-assigned-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const slug = btn.getAttribute('data-slug');
+          if (!slug) return;
+          btn.disabled = true;
+          btn.textContent = '...';
+          try {
+            const delRes = await fetch(`/api/recursos/clients/${id}/assigned-resources/${encodeURIComponent(slug)}`, {
+              method: 'DELETE',
+              headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() }
+            });
+            const delData = await delRes.json();
+            if (delRes.ok && delData.status === 'success') {
+              assignedSlugs = assignedSlugs.filter(s => s !== slug);
+              renderAssignRows(document.getElementById('recAssignSearchInput')?.value || '');
+              loadRecursosClients(recClientsPage || 1);
+              notifyRec('Asignación quitada del perfil del cliente.', 'info');
+            } else {
+              btn.disabled = false;
+              btn.textContent = 'Quitar';
+              Swal.showValidationMessage(delData.message || 'No se pudo quitar la asignación.');
+            }
+          } catch (err) {
+            btn.disabled = false;
+            btn.textContent = 'Quitar';
+            Swal.showValidationMessage('Error de red al quitar asignación.');
+          }
+        });
+      });
+    }
+
+    const result = await Swal.fire({
+      title: '📦 Asignar Recursos al Cliente',
+      width: 640,
+      html: `
+        <div class="pacha-swal-body-text" style="text-align:left; font-size:13px;">
+          <p style="margin:0 0 10px;">
+            Cliente: <strong>${escapeRecHtml(c.name)}</strong> ${c.username ? `(<span style="color:#1e40af;">@${escapeRecHtml(c.username)}</span>)` : ''}<br>
+            <span style="color:#64748b;">Los recursos seleccionados aparecerán de inmediato en su <strong>Mi Perfil</strong> sin necesidad de realizar una compra.</span>
+          </p>
+          <input type="search" id="recAssignSearchInput" class="pacha-input" placeholder="🔍 Buscar recurso por nombre o categoría..." style="margin-bottom:10px;" />
+          <div id="recAssignProductsList" style="max-height:310px; overflow-y:auto; display:grid; gap:7px; padding-right:4px;"></div>
+          <div id="recAssignSelectedCount" style="margin-top:10px; font-size:12px; font-weight:700; color:#06454a;">0 recurso(s) nuevo(s) seleccionado(s)</div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Asignar Seleccionados',
+      cancelButtonText: 'Cerrar',
+      showLoaderOnConfirm: true,
+      allowOutsideClick: () => !Swal.isLoading(),
+      customClass: {
+        popup: 'pacha-swal-popup',
+        title: 'pacha-swal-title',
+        htmlContainer: 'pacha-swal-html',
+        confirmButton: 'pacha-swal-confirm',
+        cancelButton: 'pacha-swal-cancel',
+        actions: 'pacha-swal-actions'
+      },
+      buttonsStyling: false,
+      didOpen: () => {
+        renderAssignRows('');
+        const searchEl = document.getElementById('recAssignSearchInput');
+        if (searchEl) {
+          searchEl.addEventListener('input', () => renderAssignRows(searchEl.value));
+        }
+      },
+      preConfirm: async () => {
+        const chosen = Array.from(selectedSlugs);
+        if (!chosen.length) {
+          Swal.showValidationMessage('Selecciona al menos un recurso para asignar al cliente.');
+          return false;
+        }
+        try {
+          const postRes = await fetch(`/api/recursos/clients/${id}/assign-resources`, {
+            method: 'POST',
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'X-CSRF-TOKEN': csrfToken()
+            },
+            body: JSON.stringify({ product_slugs: chosen })
+          });
+          const postData = await postRes.json();
+          if (!postRes.ok || postData.status === 'error') {
+            Swal.showValidationMessage(postData.message || 'No se pudieron asignar los recursos.');
+            return false;
+          }
+          return postData;
+        } catch (err) {
+          Swal.showValidationMessage('Error de red al asignar recursos.');
+          return false;
+        }
+      }
+    });
+
+    if (result.isConfirmed && result.value) {
+      alertRecSuccess('¡Recursos Asignados!', result.value.message || 'Recursos habilitados en el perfil del cliente.');
+      loadRecursosClients(recClientsPage || 1);
+    }
   };
 
   window.resetRecursosClientPassword = function (id) {

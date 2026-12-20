@@ -1322,7 +1322,7 @@
     <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
       <div>
         <h3 style="margin:0; font-size:18px; font-weight:800; color:var(--ink);">👥 Clientes de Recursos Pachabol</h3>
-        <p style="margin:4px 0 0; font-size:13px; color:var(--ink-secondary);">Visualiza todos los datos ingresados por cada cliente, restablece contraseñas o elimina cuentas</p>
+        <p style="margin:4px 0 0; font-size:13px; color:var(--ink-secondary);">Visualiza todos los datos ingresados por cada cliente, asigna recursos sin compra previa, restablece contraseñas o elimina cuentas</p>
       </div>
       <button type="button" class="btn-pacha-cms btn-pacha-outline" onclick="loadRecursosClients(1)">
         🔄 Actualizar Clientes

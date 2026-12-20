@@ -274,6 +274,48 @@ class RecursosCmsTest extends TestCase
                 'city' => 'Santa Cruz',
             ]);
 
+        // Asignar recursos sin compra previa al cliente
+        $this->getJson('/api/recursos/products')->assertStatus(200);
+        \App\Models\RecursosProduct::updateOrCreate(
+            ['slug' => 'pack-asignado-prueba'],
+            [
+                'category_slug' => 'syso',
+                'category_label' => 'SYSO / SST',
+                'title' => 'Pack SYSO Asignado Directo',
+                'price_bob' => 199,
+                'is_active' => true,
+            ]
+        );
+
+        $assignResp = $this->postJson("/api/recursos/clients/{$clientId}/assign-resources", [
+            'product_slugs' => ['sistema-gerencial-360', 'pack-asignado-prueba'],
+        ]);
+        $assignResp->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'assigned_count' => 1,
+                'assigned_titles' => ['Pack SYSO Asignado Directo'],
+            ]);
+
+        // Verifica que aparezca en clientes y NO altere las ventas reales
+        $clientsAfterAssign = $this->getJson('/api/recursos/clients')->assertStatus(200);
+        $clientRow = collect($clientsAfterAssign->json('clients'))->firstWhere('id', $clientId);
+        $this->assertNotNull($clientRow);
+        $this->assertContains('pack-asignado-prueba', $clientRow['assigned_slugs']);
+        $this->assertContains('Pack SYSO Asignado Directo', $clientRow['assigned_titles']);
+        $this->assertEquals(1, $clientRow['paid_orders_count']);
+        $this->assertEquals(150.0, (float) $clientRow['total_spent_bob']);
+
+        $salesAfterAssign = $this->getJson('/api/recursos/sales')->assertStatus(200);
+        $this->assertEquals(1, $salesAfterAssign->json('stats.paid_orders'));
+
+        // No debe permitir revocar una compra pagada real, pero sí la asignación directa
+        $this->deleteJson("/api/recursos/clients/{$clientId}/assigned-resources/sistema-gerencial-360")
+            ->assertStatus(404);
+        $this->deleteJson("/api/recursos/clients/{$clientId}/assigned-resources/pack-asignado-prueba")
+            ->assertStatus(200)
+            ->assertJson(['status' => 'success']);
+
         $resetResp = $this->postJson("/api/recursos/clients/{$clientId}/reset-password", [
             'mode' => 'manual',
         ]);

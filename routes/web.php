@@ -82,6 +82,8 @@ Route::post('/api/recursos/sales/{id}/verify-libelula', [RecursosCommerceControl
 Route::post('/api/recursos/sales/{id}/resend-email', [RecursosCommerceController::class, 'resendSaleEmail'])->name('recursos.sales.resend_email');
 
 Route::get('/api/recursos/clients', [RecursosCommerceController::class, 'getClients'])->name('recursos.clients.index');
+Route::post('/api/recursos/clients/{id}/assign-resources', [RecursosCommerceController::class, 'assignClientResources'])->name('recursos.clients.assign_resources');
+Route::delete('/api/recursos/clients/{id}/assigned-resources/{slug}', [RecursosCommerceController::class, 'revokeAssignedClientResource'])->name('recursos.clients.revoke_resource');
 Route::post('/api/recursos/clients/{id}/reset-password', [RecursosCommerceController::class, 'resetClientPassword'])->name('recursos.clients.reset_password');
 Route::delete('/api/recursos/clients/{id}', [RecursosCommerceController::class, 'deleteClient'])->name('recursos.clients.delete');
 

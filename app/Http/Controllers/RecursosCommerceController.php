@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\RecursosProduct;
 use App\Models\SystemSetting;
 use App\Services\LibelulaService;
 use Illuminate\Database\ConnectionInterface;
@@ -32,7 +33,13 @@ class RecursosCommerceController extends Controller
 
         try {
             $db = $this->recursosDb();
-            $allOrders = $db->table('orders')->orderByDesc('id')->get();
+            $allOrders = $db->table('orders')
+                ->where(function ($q) {
+                    $q->whereNull('payment_method')
+                        ->orWhere('payment_method', '!=', 'Asignación Directa (Admin)');
+                })
+                ->orderByDesc('id')
+                ->get();
             $orderIds = $allOrders->pluck('id')->all();
 
             $itemsByOrder = [];
@@ -242,13 +249,31 @@ class RecursosCommerceController extends Controller
             $enriched = $users->map(function ($u) use ($ordersByUser, $items) {
                 $userOrders = $ordersByUser->get($u->id, collect());
                 $paidOrders = $userOrders->where('status', 'Pagado');
-                $purchasedTitles = [];
+                $isAdminAssigned = static fn ($o) => ($o->payment_method ?? '') === 'Asignación Directa (Admin)';
+                $realPaidOrders = $paidOrders->reject($isAdminAssigned);
+                $assignedOrders = $paidOrders->filter($isAdminAssigned);
 
-                foreach ($paidOrders as $po) {
+                $purchasedTitles = [];
+                $purchasedSlugs = [];
+                foreach ($realPaidOrders as $po) {
                     foreach (($items->get($po->id) ?? collect()) as $it) {
                         $purchasedTitles[] = $it->product_title;
+                        $purchasedSlugs[] = $it->product_slug;
                     }
                 }
+
+                $assignedTitles = [];
+                $assignedSlugs = [];
+                foreach ($assignedOrders as $ao) {
+                    foreach (($items->get($ao->id) ?? collect()) as $it) {
+                        $assignedTitles[] = $it->product_title;
+                        $assignedSlugs[] = $it->product_slug;
+                    }
+                }
+
+                $purchasedSlugs = array_values(array_unique($purchasedSlugs));
+                $assignedSlugs = array_values(array_unique($assignedSlugs));
+                $ownedSlugs = array_values(array_unique(array_merge($purchasedSlugs, $assignedSlugs)));
 
                 return [
                     'id' => $u->id,
@@ -262,10 +287,14 @@ class RecursosCommerceController extends Controller
                     'doc_complement' => $u->doc_complement ?? '',
                     'city' => $u->city ?? '',
                     'created_at' => $u->created_at,
-                    'orders_count' => $userOrders->count(),
-                    'paid_orders_count' => $paidOrders->count(),
-                    'total_spent_bob' => round($paidOrders->sum('total_bob'), 2),
+                    'orders_count' => $userOrders->reject($isAdminAssigned)->count(),
+                    'paid_orders_count' => $realPaidOrders->count(),
+                    'total_spent_bob' => round($realPaidOrders->sum('total_bob'), 2),
                     'purchased_titles' => array_values(array_unique($purchasedTitles)),
+                    'purchased_slugs' => $purchasedSlugs,
+                    'assigned_titles' => array_values(array_unique($assignedTitles)),
+                    'assigned_slugs' => $assignedSlugs,
+                    'owned_slugs' => $ownedSlugs,
                 ];
             });
 
@@ -436,6 +465,157 @@ class RecursosCommerceController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => "Cliente {$client->name} y sus registros fueron eliminados correctamente.",
+        ]);
+    }
+
+    /**
+     * Asigna uno o varios recursos directamente a un cliente sin compra previa,
+     * de modo que aparezcan inmediatamente en su Mi Perfil de Recursos Pachabol.
+     */
+    public function assignClientResources(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'product_slugs' => ['required', 'array', 'min:1'],
+            'product_slugs.*' => ['required', 'string', 'max:180'],
+        ], [
+            'product_slugs.required' => 'Selecciona al menos un recurso para asignar.',
+            'product_slugs.min' => 'Selecciona al menos un recurso para asignar.',
+        ]);
+
+        $db = $this->recursosDb();
+        $client = $db->table('users')->where('id', $id)->first();
+        if (!$client) {
+            return response()->json(['status' => 'error', 'message' => 'Cliente no encontrado.'], 404);
+        }
+
+        $requestedSlugs = array_values(array_unique(array_map('strval', $validated['product_slugs'])));
+        $products = RecursosProduct::whereIn('slug', $requestedSlugs)->get()->keyBy('slug');
+
+        if ($products->isEmpty()) {
+            return response()->json(['status' => 'error', 'message' => 'Ninguno de los recursos seleccionados existe en el catálogo.'], 422);
+        }
+
+        $existingSlugs = $db->table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('orders.user_id', $id)
+            ->where('orders.status', 'Pagado')
+            ->pluck('order_items.product_slug')
+            ->map(static fn ($s) => (string) $s)
+            ->unique()
+            ->all();
+
+        $toAssign = [];
+        foreach ($requestedSlugs as $slug) {
+            if (isset($products[$slug]) && !in_array($slug, $existingSlugs, true)) {
+                $toAssign[] = $products[$slug];
+            }
+        }
+
+        if (empty($toAssign)) {
+            return response()->json([
+                'status' => 'info',
+                'assigned_count' => 0,
+                'message' => 'El cliente ya tiene activos todos los recursos seleccionados en su perfil.',
+            ]);
+        }
+
+        $now = now();
+        $invoiceNumber = 'ASIG-' . $now->format('Ymd') . '-' . strtoupper(Str::random(6));
+        while ($db->table('orders')->where('invoice_number', $invoiceNumber)->exists()) {
+            $invoiceNumber = 'ASIG-' . $now->format('Ymd') . '-' . strtoupper(Str::random(6));
+        }
+
+        $db->transaction(function () use ($db, $client, $toAssign, $invoiceNumber, $now) {
+            $orderId = $db->table('orders')->insertGetId([
+                'user_id' => $client->id,
+                'invoice_number' => $invoiceNumber,
+                'authorization_code' => 'ADMIN-' . strtoupper(Str::random(8)),
+                'billing_name' => $client->name,
+                'billing_email' => $client->email,
+                'billing_nit' => $client->nit ?: 'S/N',
+                'billing_company' => $client->company ?: $client->name,
+                'payment_method' => 'Asignación Directa (Admin)',
+                'status' => 'Pagado',
+                'coupon_code' => null,
+                'discount_percent' => 0,
+                'subtotal_bob' => 0,
+                'discount_bob' => 0,
+                'total_bob' => 0,
+                'purchased_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            foreach ($toAssign as $prod) {
+                $db->table('order_items')->insert([
+                    'order_id' => $orderId,
+                    'product_slug' => $prod->slug,
+                    'product_title' => $prod->title,
+                    'category_label' => $prod->category_label ?: 'Recursos Pachabol',
+                    'unit_price_bob' => 0,
+                    'quantity' => 1,
+                    'subtotal_bob' => 0,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        });
+
+        $titles = array_map(static fn ($p) => $p->title, $toAssign);
+
+        return response()->json([
+            'status' => 'success',
+            'assigned_count' => count($toAssign),
+            'assigned_titles' => $titles,
+            'message' => count($toAssign) === 1
+                ? "Recurso \"{$titles[0]}\" asignado a {$client->name}. Ya aparece en su Mi Perfil."
+                : count($toAssign) . " recursos asignados a {$client->name}. Ya aparecen en su Mi Perfil.",
+        ]);
+    }
+
+    /**
+     * Quita únicamente un recurso asignado manualmente por el administrador (nunca compras pagadas).
+     */
+    public function revokeAssignedClientResource(int $id, string $slug): JsonResponse
+    {
+        $db = $this->recursosDb();
+        $client = $db->table('users')->where('id', $id)->first();
+        if (!$client) {
+            return response()->json(['status' => 'error', 'message' => 'Cliente no encontrado.'], 404);
+        }
+
+        $assignedOrderIds = $db->table('orders')
+            ->where('user_id', $id)
+            ->where('payment_method', 'Asignación Directa (Admin)')
+            ->pluck('id')
+            ->all();
+
+        if (empty($assignedOrderIds)) {
+            return response()->json(['status' => 'error', 'message' => 'No hay asignaciones directas para quitar.'], 404);
+        }
+
+        $deleted = $db->transaction(function () use ($db, $assignedOrderIds, $slug) {
+            $count = $db->table('order_items')
+                ->whereIn('order_id', $assignedOrderIds)
+                ->where('product_slug', $slug)
+                ->delete();
+
+            foreach ($assignedOrderIds as $oid) {
+                if (!$db->table('order_items')->where('order_id', $oid)->exists()) {
+                    $db->table('orders')->where('id', $oid)->delete();
+                }
+            }
+
+            return $count;
+        });
+
+        if ($deleted === 0) {
+            return response()->json(['status' => 'error', 'message' => 'Ese recurso no figura como asignación directa.'], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Asignación quitada del perfil del cliente correctamente.',
         ]);
     }
 
